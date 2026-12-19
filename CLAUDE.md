@@ -321,6 +321,7 @@ acervobox/
 ├── CLAUDE.md
 ├── DECISOES.md
 ├── README.md
+├── vercel.json
 ├── api/                          # Vercel Functions
 │   ├── _lib/                     # normalização, validação, http helpers
 │   ├── search/
@@ -356,6 +357,7 @@ acervobox/
 │           └── stats/            # componentes de estatística
 └── .github/
     └── workflows/
+        ├── ci.yml                # lint, testes e build
         └── supabase-ping.yml     # ping 2x por semana (evita pausa do Supabase)
 ```
 
@@ -376,7 +378,7 @@ Rotas com `loadComponent` (lazy). Sem sessão → redireciona para `/entrar`.
 
 ## 9. Plano de implementação
 
-Marque `[x]` conforme avançar. Faça uma etapa por vez e confirme que funciona antes de seguir. Cada etapa tem sua branch, criada a partir de `develop`.
+Marque `[x]` conforme avançar. Faça uma etapa por vez e confirme que funciona antes de seguir. O trabalho é feito direto na `develop` (DEC-020).
 
 As referências visuais ficam **fora do repositório**, na pasta acima dele: `../login-3d/` (entrar e cadastro) e `../stitch/` (demais telas, quando existirem).
 
@@ -384,19 +386,20 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Criar repositório no GitHub com `main` e `develop`
 - [x] `CLAUDE.md` revisado e `DECISOES.md` criado
 
-### Etapa 1 — Base do projeto (`chore/setup-angular`)
-- [ ] Criar projeto Angular (SCSS, rotas, sem SSR), standalone, TS estrito
-- [ ] Configurar lint, testes e `.gitignore` (incluindo `.env*`)
-- [ ] CI no GitHub Actions: lint, testes e build
-- [ ] Conectar o repositório à Vercel, com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
+### Etapa 1 — Base do projeto
+- [x] Criar projeto Angular (SCSS, rotas, sem SSR), standalone, TS estrito
+- [x] Configurar lint, testes e `.gitignore` (incluindo `.env*`)
+- [x] CI no GitHub Actions: lint, testes e build
+- [x] `vercel.json` com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
+- [ ] Conectar o repositório à Vercel
 
-### Etapa 2 — Base visual (`feat/design-base`)
+### Etapa 2 — Base visual
 - [ ] Tokens de cor (claro e escuro) e fontes Literata e Schibsted Grotesk, vindos da referência do login
 - [ ] `ThemeService` e script que aplica o tema antes de o Angular subir
 - [ ] Logo, favicon e `public/assets/capa-padrao.svg`
 - [ ] Layout com menu e rodapé (atribuição do TMDB)
 
-### Etapa 3 — Banco de dados (`feat/banco`)
+### Etapa 3 — Banco de dados
 - [ ] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
 - [ ] Migração `profiles` + trigger `handle_new_user`
 - [ ] Migração `items`
@@ -407,7 +410,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Gerar `database.types.ts`
 - [ ] Testar RLS com dois usuários (um não altera o do outro) e como anônimo
 
-### Etapa 4 — Entrar e cadastro, visual (`feat/login-3d`)
+### Etapa 4 — Entrar e cadastro, visual
 - [ ] Portar os módulos da cena para TypeScript estrito, sem mudar números, cores nem tempos
 - [ ] `dispose()` liberando também geometrias, materiais e texturas
 - [ ] `AuthSceneComponent` com import dinâmico (Three.js fora do bundle inicial)
@@ -415,7 +418,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Telas `/entrar` e `/cadastro` com validação dos campos
 - [ ] Conferir desktop, celular, temas e `prefers-reduced-motion`
 
-### Etapa 5 — Autenticação (`feat/autenticacao`)
+### Etapa 5 — Autenticação
 - [ ] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
 - [ ] Cadastro com checagem de username livre
 - [ ] Login por e-mail ou username
@@ -424,7 +427,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Confirmação de e-mail, SMTP e redefinição de senha (ver DEC-015)
 - [ ] URL do site e redirect URLs no Supabase
 
-### Etapa 6 — Busca (`feat/busca`)
+### Etapa 6 — Busca
 - [ ] Criar as chaves do TMDB e do Google Books e configurá-las na Vercel
 - [ ] `api/_lib`: normalização para `SearchResult`, validação, erros
 - [ ] `api/search/films.ts` (TMDB)
@@ -435,7 +438,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
 - [ ] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
 
-### Etapa 7 — Acervo (`feat/acervo`)
+### Etapa 7 — Acervo
 - [ ] `StarRatingComponent` (0–5, meia estrela, teclado, `ControlValueAccessor` ou `model()`)
 - [ ] Formulário de entrada: status, data de término, nota, opinião (contador 0/500)
 - [ ] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
@@ -443,21 +446,21 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Tela "Meu acervo" com filtros e ordenação
 - [ ] Marcar na busca os resultados que já estão no acervo
 
-### Etapa 8 — Amigos (`feat/amigos`)
+### Etapa 8 — Amigos
 - [ ] Tela `/amigos` com lista de perfis
 - [ ] Tela `/u/:username` com acervo (somente leitura quando não é o dono)
 
-### Etapa 9 — Estatísticas (`feat/estatisticas`)
+### Etapa 9 — Estatísticas
 - [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
 - [ ] Cards de totais e médias
 - [ ] Gráfico simples de itens por ano e distribuição de notas (decidir lib e registrar)
 
-### Etapa 10 — Exportação CSV (`feat/exportar-csv`)
+### Etapa 10 — Exportação CSV
 - [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
 - [ ] Botão "Exportar CSV" em `/acervo`
 - [ ] Testes unitários do gerador de CSV
 
-### Etapa 11 — Lançamento (`chore/lancamento`)
+### Etapa 11 — Lançamento
 - [ ] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve
 - [ ] Revisão de acessibilidade, desempenho e segurança
 - [ ] README com prints, stack e como rodar localmente
@@ -481,7 +484,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 
 ### Git
 - Commits no padrão Conventional Commits em português: `feat: busca de filmes`, `fix: capa padrão quando imagem falha`, `docs: atualiza DECISOES`.
-- `main` guarda as versões prontas; `develop` é a branch de trabalho. Cada etapa sai de `develop` em branch própria (`feat/busca`) e volta por PR para `develop`. Versão pronta: PR de `develop` para `main` (DEC-018).
+- `main` guarda as versões prontas; `develop` é a branch de trabalho. Há um só desenvolvedor, então as etapas são commitadas direto na `develop`, sem branch por etapa. Versão pronta: `develop` vai para a `main` (DEC-020).
 - **O versionamento é feito pelo dono do projeto.** O Claude não faz commit, push, branch nem PR sem pedido explícito: edita os arquivos e, no fim da etapa, sugere a mensagem de commit.
 
 ### Qualidade

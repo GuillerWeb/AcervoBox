@@ -191,7 +191,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-018 — `main` e `develop`, com versionamento feito pelo dono
 
 - **Data:** 2026-12-18
-- **Status:** Aceita
+- **Status:** Substituída por DEC-020
 - **Contexto:** Organizar o GitHub por etapas.
 - **Decisão:** `main` com versões prontas; `develop` para o trabalho; uma branch por etapa, com PR para `develop`. Commits, push, branches e PRs são do dono do projeto.
 - **Motivos:** Histórico claro e controlado por uma pessoa.
@@ -207,3 +207,23 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Cada PR ganha um link de teste e fica menor.
 - **Alternativas rejeitadas:** Deploy só no fim (plano original).
 - **Consequências:** Plano atualizado no `CLAUDE.md`, seção 9.
+
+### DEC-020 — Desenvolvimento direto na `develop`
+
+- **Data:** 2026-12-18
+- **Status:** Aceita (substitui DEC-018)
+- **Contexto:** Só uma pessoa desenvolve o projeto.
+- **Decisão:** Trabalhar direto na `develop`, sem branch por etapa. A `main` recebe as versões prontas. Commits, push, branches e PRs continuam sendo do dono do projeto.
+- **Motivos:** Menos trabalho com branches que ninguém mais revisaria.
+- **Alternativas rejeitadas:** Uma branch por etapa, com PR para `develop` (DEC-018).
+- **Consequências:** O CI roda a cada push na `develop`. O Claude só mexe no git com pedido explícito.
+
+### DEC-021 — Ferramentas da base do projeto
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Criação do projeto Angular.
+- **Decisão:** Angular 22 sem `zone.js`, Node 24, npm, Vitest para testes, `angular-eslint` para lint e GitHub Actions para CI. Arquivos com o tipo no nome (`nome.component.ts`).
+- **Motivos:** São os padrões atuais do Angular CLI; o nome com tipo segue a convenção já definida no `CLAUDE.md`.
+- **Alternativas rejeitadas:** Karma (em descontinuação no CLI) e nomes curtos do guia de 2025 (`nome.ts`).
+- **Consequências:** Sem `zone.js`, a tela atualiza por signals. `NgZone.runOutsideAngular`, citado no guia do login 3D, deixa de ser necessário.
