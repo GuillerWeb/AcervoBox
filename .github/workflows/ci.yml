@@ -20,4 +20,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test -- --watch=false
+      - run: npm run test:db
       - run: npm run build

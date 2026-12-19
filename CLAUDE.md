@@ -136,7 +136,7 @@ create table public.items (
   original_title text,
   creators      text[] not null default '{}',   -- autores (livro) ou diretores (filme)
   year          int,
-  cover_url     text,                           -- null = usar capa padrão
+  cover_url     text check (cover_url like 'https://%'), -- null = usar capa padrão
   genres        text[] not null default '{}',
   created_at    timestamptz not null default now(),
   unique (source, external_id)
@@ -163,14 +163,16 @@ create table public.collection_entries (
   unique (user_id, item_id)
 );
 
-create index on public.collection_entries (user_id);
-create index on public.collection_entries (item_id);
+-- user_id já é coberto pelo índice do unique (user_id, item_id)
+create index collection_entries_item_id_idx on public.collection_entries (item_id);
 ```
 
 Trigger simples para manter `updated_at` em `before update`.
 
 ### 4.4 Políticas RLS
 Regra geral: **todo usuário logado lê tudo; cada um só escreve o que é seu.** Visitante anônimo não lê nada.
+
+Além do RLS, cada migração zera os privilégios de `anon` e `authenticated` e libera só o necessário (`revoke all` + `grant`). Em `profiles`, só a coluna `username` pode ser alterada (DEC-023).
 
 ```sql
 alter table public.profiles           enable row level security;
@@ -283,7 +285,7 @@ group by e.user_id, e.rating;
 ```
 
 ### 4.7 Tipos TypeScript
-Gerar com `npx supabase gen types typescript --project-id <id> > src/app/core/supabase/database.types.ts` após cada migração. Não editar esse arquivo à mão.
+Gerar com `npx supabase gen types --remote --schema public > src/app/core/supabase/database.types.ts` após cada migração. Não editar esse arquivo à mão.
 
 ## 5. Vercel Functions (proxy das APIs)
 
@@ -330,7 +332,8 @@ acervobox/
 │   └── films/
 │       └── [id].ts
 ├── supabase/
-│   └── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
+│   ├── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
+│   └── tests/                    # schema.test.mjs (npm run test:db)
 ├── public/
 │   └── assets/
 │       ├── capa-padrao.svg
@@ -401,15 +404,17 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Tela "Meu acervo" com estante, ficha e índice, usando dados de exemplo (`sample-entries.ts`)
 
 ### Etapa 3 — Banco de dados
-- [ ] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
-- [ ] Migração `profiles` + trigger `handle_new_user`
-- [ ] Migração `items`
-- [ ] Migração `collection_entries` + trigger `updated_at`
-- [ ] Políticas RLS das três tabelas
-- [ ] Funções `username_available` e `email_for_username`
-- [ ] Views de estatísticas
-- [ ] Gerar `database.types.ts`
-- [ ] Testar RLS com dois usuários (um não altera o do outro) e como anônimo
+- [x] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
+- [x] Migração `profiles` + trigger `handle_new_user`
+- [x] Migração `items`
+- [x] Migração `collection_entries` + trigger `updated_at`
+- [x] Políticas RLS das três tabelas
+- [x] Funções `username_available` e `email_for_username`
+- [x] Views de estatísticas
+- [x] Testar RLS com dois usuários e como anônimo, em Postgres em memória (`npm run test:db`)
+- [x] Aplicar as migrações no Supabase (`npm run db:push`)
+- [x] Gerar `database.types.ts`
+- [x] Conferir no Supabase real que o visitante não lê as tabelas
 
 ### Etapa 4 — Entrar e cadastro, visual
 - [ ] Portar os módulos da cena para TypeScript estrito, sem mudar números, cores nem tempos
@@ -488,6 +493,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 ### Banco
 - Toda alteração de schema vira um arquivo novo em `supabase/migrations/` (nunca editar migração já aplicada).
 - Toda tabela nova nasce com RLS habilitado e políticas explícitas.
+- Mudança no banco exige teste em `supabase/tests/`, e `npm run test:db` deve passar antes do `db:push`.
 - Funções `security definer` sempre com `set search_path = ''`.
 
 ### Git

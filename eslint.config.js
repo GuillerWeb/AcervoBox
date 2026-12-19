@@ -5,6 +5,8 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
 module.exports = defineConfig([
+  // Gerado pela CLI do Supabase.
+  { ignores: ['src/app/core/supabase/database.types.ts'] },
   {
     files: ['**/*.ts'],
     extends: [

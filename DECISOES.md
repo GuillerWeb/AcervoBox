@@ -237,3 +237,13 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Liga o site à biblioteca 3D do login e mostra o acervo como objeto, não como lista de cartões. Fontes locais evitam chamadas ao Google.
 - **Alternativas rejeitadas:** Copiar as telas do Stitch; Courier em caixa alta no menu, nos botões e nos rótulos; etiquetas LIVRO/FILME; Schibsted Grotesk como fonte da interface.
 - **Consequências:** As telas de entrar e cadastro (etapa 4) mantêm o protótipo 3D, e as fontes do formulário serão alinhadas a esta decisão. Com acervo grande, a estante rola para o lado.
+
+### DEC-023 — Privilégios mínimos e testes do banco em memória
+
+- **Data:** 2026-12-19
+- **Status:** Aceita
+- **Contexto:** A segurança do projeto depende do banco (DEC-001), e os privilégios padrão do Supabase podem ser amplos.
+- **Decisão:** Cada migração zera os acessos de `anon` e `authenticated` e libera só o necessário. Em `profiles`, só `username` pode ser alterado. `items.cover_url` só aceita `https`. As migrações são testadas com PGlite (Postgres em memória) no CI, com dois usuários e um visitante.
+- **Motivos:** Duas barreiras (privilégio e RLS) em vez de uma. O teste não precisa de Docker nem toca no banco real.
+- **Alternativas rejeitadas:** Testar só à mão no SQL Editor; pgTAP com o Supabase local, que exige Docker.
+- **Consequências:** Tabela ou view nova precisa de `grant` explícito para aparecer na API. O PGlite simula só uma parte do Supabase, então o banco real ainda precisa de uma conferência após aplicar as migrações.
