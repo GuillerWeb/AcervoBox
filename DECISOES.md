@@ -1,0 +1,209 @@
+# DECISOES.md — AcervoBox
+
+Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
+
+- Decisão nova: próximo número da sequência, no mesmo formato.
+- Decisão alterada: não apagar. Marcar como `Substituída por DEC-XXX` e criar outra entrada.
+
+> As entradas DEC-001 a DEC-015 foram montadas em 2026-12-18 a partir do `CLAUDE.md`. A data é a do registro, e motivos que não estavam escritos devem ser conferidos pelo dono do projeto.
+
+## Decisões pendentes
+
+| Tema | Quando | Sugestão |
+|---|---|---|
+| E-mail: SMTP próprio ou sem confirmação (DEC-015) | Etapa 5 | — |
+| "Manter conectado" no login | Etapa 5 | Marcado: sessão em `localStorage`. Desmarcado: `sessionStorage`. |
+| Biblioteca de gráficos | Etapa 9 | Avaliar SVG próprio antes de adicionar dependência |
+| Repositório público ou privado | Antes da etapa 4 | — |
+
+## Decisões
+
+### DEC-001 — Supabase no lugar de backend próprio
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** É preciso banco, login e autorização para um grupo pequeno, no plano gratuito.
+- **Decisão:** Usar Supabase (Postgres, Auth e RLS). O Angular fala direto com ele.
+- **Motivos:** Menos código e infraestrutura para manter.
+- **Alternativas rejeitadas:** Backend próprio.
+- **Consequências:** A segurança dos dados depende do RLS, que precisa ser testado.
+
+### DEC-002 — Angular com standalone, signals e TypeScript estrito
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O projeto também é peça de portfólio.
+- **Decisão:** Angular estável mais recente, componentes standalone, `OnPush`, signals, sem `any`.
+- **Motivos:** Código atual, tipado e organizado.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** Sem NgModules; ver convenções no `CLAUDE.md`, seção 10.
+
+### DEC-003 — Vercel para o front e para o proxy das APIs
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** As chaves do TMDB e do Google Books não podem ir para o navegador.
+- **Decisão:** Hospedar o front na Vercel (Hobby) e usar Vercel Functions em `/api` como proxy.
+- **Motivos:** Gratuito, e as chaves ficam no servidor.
+- **Alternativas rejeitadas:** Chamar as APIs direto do navegador (exporia as chaves).
+- **Consequências:** Uso pessoal, não comercial. O ambiente local precisa rodar `/api` além do Angular.
+
+### DEC-004 — TMDB, Google Books e Open Library como catálogo
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** A busca precisa de dados e capas de livros e filmes.
+- **Decisão:** TMDB para filmes; Google Books para livros, com Open Library como fallback.
+- **Motivos:** APIs públicas e com uso gratuito.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** Respostas normalizadas em `SearchResult`. O TMDB exige atribuição no rodapé.
+
+### DEC-005 — Somente livros e filmes
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Definir o escopo do acervo.
+- **Decisão:** Registrar livros e filmes, sem séries.
+- **Motivos:** Manter o projeto pequeno.
+- **Alternativas rejeitadas:** Incluir séries.
+- **Consequências:** `items.type` aceita só `book` e `film`.
+
+### DEC-006 — Login por e-mail ou nome de usuário
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O Supabase Auth entra por e-mail, mas o grupo pode preferir o nome de usuário.
+- **Decisão:** Função SQL `email_for_username` resolve o e-mail antes do login.
+- **Motivos:** Login mais prático.
+- **Alternativas rejeitadas:** Login só por e-mail.
+- **Consequências:** Quem souber um username descobre o e-mail dele. Aceitável para um grupo de amigos. O erro de login é sempre genérico.
+
+### DEC-007 — Logados leem tudo; cada um escreve só o seu
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Os amigos veem o acervo uns dos outros, mas não podem editá-lo.
+- **Decisão:** RLS em todas as tabelas, com leitura para `authenticated` e escrita só do dono.
+- **Motivos:** A regra vale no banco, não só na interface.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** Visitante anônimo não lê nenhuma tabela.
+
+### DEC-008 — Catálogo compartilhado em `items`
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Várias pessoas registram o mesmo livro ou filme.
+- **Decisão:** Salvar cada item uma vez, único por `source` + `external_id`. Gravar com `ignoreDuplicates: true` e depois buscar o `id`.
+- **Motivos:** Evita repetição. Um upsert comum tentaria `update`, que o RLS não permite.
+- **Alternativas rejeitadas:** Liberar `update` em `items` para todos os logados.
+- **Consequências:** Os dados salvos não se atualizam sozinhos quando a API muda.
+
+### DEC-009 — Nota de 0 a 5 com meia estrela e opinião de até 500 caracteres
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Padronizar a avaliação.
+- **Decisão:** `rating numeric(2,1)` em passos de 0,5 e `opinion` com até 500 caracteres, ambos opcionais.
+- **Motivos:** Avaliação rápida e opinião curta.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** Limites garantidos por `check` no banco e repetidos na interface.
+
+### DEC-010 — Exportação CSV gerada no navegador
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Cada pessoa pode levar o próprio acervo.
+- **Decisão:** Gerar o CSV no front, com `;` e UTF-8 com BOM.
+- **Motivos:** Não precisa de servidor e abre certo no Excel em PT-BR.
+- **Alternativas rejeitadas:** Gerar no servidor.
+- **Consequências:** Precisa de testes do escape de aspas e quebras de linha.
+
+### DEC-011 — Estatísticas em views do Postgres
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Totais, médias e distribuição de notas por usuário.
+- **Decisão:** Views com `security_invoker = true`. Em `user_items_per_year`, agrupar pela expressão do ano de término.
+- **Motivos:** Respeitam o RLS. `group by year` seria lido como `items.year` e a view falharia.
+- **Alternativas rejeitadas:** Calcular no navegador.
+- **Consequências:** Mudanças nas estatísticas exigem migração.
+
+### DEC-012 — Capa padrão quando não há imagem
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Nem todo item tem capa, e a imagem pode falhar.
+- **Decisão:** Guardar `cover_url` nulo e mostrar `public/assets/capa-padrao.svg`.
+- **Motivos:** Visual consistente.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** O componente de capa trata também o erro de carregamento.
+
+### DEC-013 — Schema versionado e tipos gerados
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O banco e o código precisam andar juntos.
+- **Decisão:** Migrações em `supabase/migrations/` e tipos gerados pela CLI.
+- **Motivos:** Histórico do schema e tipos corretos.
+- **Alternativas rejeitadas:** Alterar o banco só pelo painel.
+- **Consequências:** Nunca editar migração já aplicada nem `database.types.ts` à mão.
+
+### DEC-014 — Ping no Supabase 2 vezes por semana
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O plano gratuito pausa o projeto após 7 dias sem atividade.
+- **Decisão:** Workflow agendado no GitHub Actions, 2 vezes por semana.
+- **Motivos:** Uma vez por semana ficaria no limite dos 7 dias.
+- **Alternativas rejeitadas:** Ping semanal (plano original).
+- **Consequências:** Em repositório público, o GitHub desativa agendamentos após 60 dias sem atividade.
+
+### DEC-015 — E-mails de confirmação e redefinição de senha
+
+- **Data:** 2026-12-18
+- **Status:** Pendente (decidir na etapa 5)
+- **Contexto:** Sem SMTP próprio, o envio de e-mails do Supabase é muito limitado.
+- **Decisão:** A definir: (a) configurar um SMTP gratuito ou (b) desativar a confirmação de e-mail.
+- **Motivos:** —
+- **Alternativas rejeitadas:** —
+- **Consequências:** Até decidir, o link "Esqueci a senha" fica oculto.
+
+### DEC-016 — Entrar e cadastro com cena 3D em Three.js
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Já existe um protótipo aprovado para as duas telas.
+- **Decisão:** Portar a cena para TypeScript com `three@0.187.0`, carregada por import dinâmico.
+- **Motivos:** Identidade visual forte sem pesar no restante do site.
+- **Alternativas rejeitadas:** Não registradas.
+- **Consequências:** Cores e fontes do protótipo viram a base visual do site. O `dispose()` precisa liberar geometrias, materiais e texturas.
+
+### DEC-017 — Função `username_available` no cadastro
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O cadastro checava o nome com `select` em `profiles`, mas o RLS não deixa o anônimo ler a tabela: todo nome pareceria livre.
+- **Decisão:** Função SQL `security definer` que devolve só verdadeiro ou falso.
+- **Motivos:** Responde à pergunta sem abrir a tabela.
+- **Alternativas rejeitadas:** Liberar leitura de `profiles` para anônimos.
+- **Consequências:** A constraint `unique` continua sendo a garantia final.
+
+### DEC-018 — `main` e `develop`, com versionamento feito pelo dono
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** Organizar o GitHub por etapas.
+- **Decisão:** `main` com versões prontas; `develop` para o trabalho; uma branch por etapa, com PR para `develop`. Commits, push, branches e PRs são do dono do projeto.
+- **Motivos:** Histórico claro e controlado por uma pessoa.
+- **Alternativas rejeitadas:** PR direto para `main` (plano original).
+- **Consequências:** Conferir o destino (base) de cada PR. O Claude só mexe no git com pedido explícito.
+
+### DEC-019 — Deploy no começo e login em duas etapas
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O plano original deixava o deploy para o fim.
+- **Decisão:** Conectar a Vercel na etapa 1 e separar o visual do login (etapa 4) da autenticação (etapa 5).
+- **Motivos:** Cada PR ganha um link de teste e fica menor.
+- **Alternativas rejeitadas:** Deploy só no fim (plano original).
+- **Consequências:** Plano atualizado no `CLAUDE.md`, seção 9.

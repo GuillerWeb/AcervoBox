@@ -39,6 +39,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 | Proxy das APIs externas | Vercel Functions (pasta `/api`, Node/TypeScript) |
 | Banco, autenticação e autorização | Supabase (plano gratuito): Postgres, Supabase Auth, Row Level Security |
 | Cliente do banco | `@supabase/supabase-js` |
+| Cena 3D das telas de auth | Three.js 0.187 (`three@0.187.0`), carregado sob demanda (DEC-016) |
 | APIs de catálogo | TMDB (filmes), Google Books (livros), Open Library (livros, fallback e capas) |
 
 **Não existe backend próprio.** O Angular conversa direto com o Supabase (protegido por RLS) e com as Vercel Functions (que escondem as chaves das APIs externas).
@@ -48,9 +49,11 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 ### 3.1 Conta
 - Cadastro com **apenas** nome de usuário, e-mail e senha.
 - Nome de usuário único, minúsculo, regex `^[a-z0-9_]{3,20}$`.
+- Senha com no mínimo 8 caracteres (validar na UI e configurar o mesmo mínimo no Supabase Auth).
 - Login por e-mail **ou** por nome de usuário (via função SQL que resolve o e-mail).
 - Logout. Rota protegida por guard.
-- Redefinição de senha: depende de SMTP próprio (ver DECISOES, DEC-015).
+- Redefinição de senha: depende de SMTP próprio (ver DECISOES, DEC-015). Até lá, o link "Esqueci a senha" fica oculto.
+- Opção "Manter conectado" no login: comportamento a definir na etapa 5 (ver "Decisões pendentes" no DECISOES).
 
 ### 3.2 Busca
 - Seletor de tipo: **Livro** ou **Filme**.
@@ -118,7 +121,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 ```
 
-Antes do `signUp`, a UI checa se o username está livre (`select` em `profiles`); a constraint `unique` é a garantia final (se falhar, o cadastro inteiro falha e a UI mostra "usuário já existe").
+Antes do `signUp`, a UI checa se o username está livre com `supabase.rpc('username_available', { p_username })` (ver 4.5). Não usar `select` em `profiles`: o visitante anônimo não lê a tabela por causa do RLS, e todo nome pareceria livre. A constraint `unique` é a garantia final (se falhar, o cadastro inteiro falha e a UI mostra "usuário já existe").
 
 ### 4.2 `items` (catálogo compartilhado)
 Cache dos dados vindos das APIs. Um mesmo livro/filme é salvo uma vez e referenciado por várias pessoas.
@@ -140,7 +143,7 @@ create table public.items (
 );
 ```
 
-Inserção via `upsert` com `onConflict: 'source,external_id'` ao adicionar ao acervo.
+Inserção ao adicionar ao acervo, em dois passos: `upsert` com `{ onConflict: 'source,external_id', ignoreDuplicates: true }` e depois `select` do `id` por `source` + `external_id`. Sem `ignoreDuplicates`, o upsert tentaria um `update`, que o RLS de `items` não permite.
 
 ### 4.3 `collection_entries` (acervo de cada usuário)
 
@@ -201,7 +204,27 @@ create policy "entries: dono remove"     on public.collection_entries
   for delete to authenticated using ((select auth.uid()) = user_id);
 ```
 
-### 4.5 Login por nome de usuário
+### 4.5 Funções de nome de usuário
+
+Disponibilidade no cadastro (devolve só verdadeiro ou falso, DEC-017):
+
+```sql
+create or replace function public.username_available(p_username text)
+returns boolean
+language sql
+security definer set search_path = ''
+stable
+as $$
+  select not exists (
+    select 1 from public.profiles p where p.username = lower(p_username)
+  );
+$$;
+
+revoke all on function public.username_available(text) from public;
+grant execute on function public.username_available(text) to anon, authenticated;
+```
+
+Login por nome de usuário:
 
 ```sql
 create or replace function public.email_for_username(p_username text)
@@ -250,7 +273,7 @@ select
 from public.collection_entries e
 join public.items i on i.id = e.item_id
 where e.finished_on is not null
-group by e.user_id, year, i.type;
+group by e.user_id, extract(year from e.finished_on)::int, i.type;  -- não usar "year": seria items.year
 
 create view public.user_rating_distribution with (security_invoker = true) as
 select e.user_id, e.rating, count(*) as total
@@ -309,7 +332,8 @@ acervobox/
 │   └── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
 ├── public/
 │   └── assets/
-│       └── capa-padrao.svg
+│       ├── capa-padrao.svg
+│       └── logo/
 ├── src/
 │   ├── environments/
 │   └── app/
@@ -318,20 +342,21 @@ acervobox/
 │       ├── core/
 │       │   ├── supabase/         # client, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
+│       │   ├── theme/            # theme.service.ts (claro/escuro)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
 │       │   ├── components/       # star-rating, cover-image, empty-state
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
-│           ├── auth/             # login, cadastro, esqueci-senha
+│           ├── auth/             # login, cadastro, layout e biblioteca-3d/
 │           ├── search/           # busca + filtros
 │           ├── collection/       # meu acervo, formulário de entrada
 │           ├── users/            # lista de amigos, perfil /u/:username
 │           └── stats/            # componentes de estatística
 └── .github/
     └── workflows/
-        └── supabase-ping.yml     # ping semanal (evita pausa do Supabase)
+        └── supabase-ping.yml     # ping 2x por semana (evita pausa do Supabase)
 ```
 
 ## 8. Rotas do front
@@ -340,6 +365,8 @@ acervobox/
 |---|---|---|
 | `/entrar` | Login (e-mail ou usuário) | Não |
 | `/cadastro` | Cadastro | Não |
+| `/esqueci-senha` | Pedir redefinição de senha (só depois do SMTP, DEC-015) | Não |
+| `/redefinir-senha` | Criar nova senha pelo link do e-mail (só depois do SMTP, DEC-015) | Não |
 | `/buscar` | Busca de livros/filmes | Sim |
 | `/acervo` | Meu acervo + exportar CSV | Sim |
 | `/amigos` | Lista de usuários | Sim |
@@ -349,72 +376,92 @@ Rotas com `loadComponent` (lazy). Sem sessão → redireciona para `/entrar`.
 
 ## 9. Plano de implementação
 
-Marque `[x]` conforme avançar. Faça uma fase por vez e confirme que funciona antes de seguir.
+Marque `[x]` conforme avançar. Faça uma etapa por vez e confirme que funciona antes de seguir. Cada etapa tem sua branch, criada a partir de `develop`.
 
-### Fase 0 — Preparação
-- [ ] Criar repositório no GitHub e commitar `CLAUDE.md` e `DECISOES.md`
-- [ ] Criar projeto Angular (`ng new acervobox --style=scss --routing --ssr=false`), standalone, TS estrito
-- [ ] Criar projeto no Supabase (região mais próxima, ex.: São Paulo `sa-east-1`)
-- [ ] Criar conta/chave no TMDB e chave da Google Books API
-- [ ] Conectar o repositório à Vercel; configurar variáveis de ambiente
-- [ ] Instalar `@supabase/supabase-js` e a Supabase CLI (dev dependency)
-- [ ] Criar `public/assets/capa-padrao.svg`
+As referências visuais ficam **fora do repositório**, na pasta acima dele: `../login-3d/` (entrar e cadastro) e `../stitch/` (demais telas, quando existirem).
 
-### Fase 1 — Banco de dados
+### Etapa 0 — Documentação
+- [x] Criar repositório no GitHub com `main` e `develop`
+- [x] `CLAUDE.md` revisado e `DECISOES.md` criado
+
+### Etapa 1 — Base do projeto (`chore/setup-angular`)
+- [ ] Criar projeto Angular (SCSS, rotas, sem SSR), standalone, TS estrito
+- [ ] Configurar lint, testes e `.gitignore` (incluindo `.env*`)
+- [ ] CI no GitHub Actions: lint, testes e build
+- [ ] Conectar o repositório à Vercel, com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
+
+### Etapa 2 — Base visual (`feat/design-base`)
+- [ ] Tokens de cor (claro e escuro) e fontes Literata e Schibsted Grotesk, vindos da referência do login
+- [ ] `ThemeService` e script que aplica o tema antes de o Angular subir
+- [ ] Logo, favicon e `public/assets/capa-padrao.svg`
+- [ ] Layout com menu e rodapé (atribuição do TMDB)
+
+### Etapa 3 — Banco de dados (`feat/banco`)
+- [ ] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
 - [ ] Migração `profiles` + trigger `handle_new_user`
 - [ ] Migração `items`
 - [ ] Migração `collection_entries` + trigger `updated_at`
 - [ ] Políticas RLS das três tabelas
-- [ ] Função `email_for_username`
+- [ ] Funções `username_available` e `email_for_username`
 - [ ] Views de estatísticas
 - [ ] Gerar `database.types.ts`
-- [ ] Testar RLS no SQL Editor com dois usuários (um não consegue alterar o do outro)
+- [ ] Testar RLS com dois usuários (um não altera o do outro) e como anônimo
 
-### Fase 2 — Autenticação
-- [ ] `SupabaseClient` como provider/serviço único
-- [ ] `AuthService` com signals (`session`, `user`, `profile`)
-- [ ] Tela de cadastro (usuário, e-mail, senha) com validação e checagem de username livre
-- [ ] Tela de login aceitando e-mail ou username
+### Etapa 4 — Entrar e cadastro, visual (`feat/login-3d`)
+- [ ] Portar os módulos da cena para TypeScript estrito, sem mudar números, cores nem tempos
+- [ ] `dispose()` liberando também geometrias, materiais e texturas
+- [ ] `AuthSceneComponent` com import dinâmico (Three.js fora do bundle inicial)
+- [ ] `AuthLayoutComponent` compartilhado; a cena não é remontada ao trocar de tela
+- [ ] Telas `/entrar` e `/cadastro` com validação dos campos
+- [ ] Conferir desktop, celular, temas e `prefers-reduced-motion`
+
+### Etapa 5 — Autenticação (`feat/autenticacao`)
+- [ ] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
+- [ ] Cadastro com checagem de username livre
+- [ ] Login por e-mail ou username
+- [ ] "Manter conectado" (definir e registrar)
 - [ ] Logout e `authGuard`
-- [ ] Configurar no Supabase: confirmação de e-mail e SMTP (ver DEC-015)
+- [ ] Confirmação de e-mail, SMTP e redefinição de senha (ver DEC-015)
+- [ ] URL do site e redirect URLs no Supabase
 
-### Fase 3 — Busca
+### Etapa 6 — Busca (`feat/busca`)
+- [ ] Criar as chaves do TMDB e do Google Books e configurá-las na Vercel
 - [ ] `api/_lib`: normalização para `SearchResult`, validação, erros
 - [ ] `api/search/films.ts` (TMDB)
 - [ ] `api/films/[id].ts` (diretor e gêneros)
 - [ ] `api/search/books.ts` (Google Books + fallback Open Library)
+- [ ] Forma de rodar `/api` junto com o Angular no ambiente local
 - [ ] `SearchApiService` no Angular
 - [ ] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
 - [ ] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
-- [ ] Marcar resultados que já estão no acervo
 
-### Fase 4 — Acervo
+### Etapa 7 — Acervo (`feat/acervo`)
 - [ ] `StarRatingComponent` (0–5, meia estrela, teclado, `ControlValueAccessor` ou `model()`)
 - [ ] Formulário de entrada: status, data de término, nota, opinião (contador 0/500)
-- [ ] Adicionar: upsert em `items` + insert em `collection_entries`
+- [ ] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
 - [ ] Editar e remover
 - [ ] Tela "Meu acervo" com filtros e ordenação
+- [ ] Marcar na busca os resultados que já estão no acervo
 
-### Fase 5 — Amigos
+### Etapa 8 — Amigos (`feat/amigos`)
 - [ ] Tela `/amigos` com lista de perfis
 - [ ] Tela `/u/:username` com acervo (somente leitura quando não é o dono)
 
-### Fase 6 — Estatísticas
+### Etapa 9 — Estatísticas (`feat/estatisticas`)
 - [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
 - [ ] Cards de totais e médias
 - [ ] Gráfico simples de itens por ano e distribuição de notas (decidir lib e registrar)
 
-### Fase 7 — Exportação CSV
+### Etapa 10 — Exportação CSV (`feat/exportar-csv`)
 - [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
 - [ ] Botão "Exportar CSV" em `/acervo`
 - [ ] Testes unitários do gerador de CSV
 
-### Fase 8 — Deploy e manutenção
-- [ ] Deploy na Vercel com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
-- [ ] Workflow `supabase-ping.yml` semanal (GitHub Actions) fazendo uma consulta leve
-- [ ] Revisar Auth: URL do site e redirect URLs no Supabase
+### Etapa 11 — Lançamento (`chore/lancamento`)
+- [ ] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve
+- [ ] Revisão de acessibilidade, desempenho e segurança
 - [ ] README com prints, stack e como rodar localmente
-- [ ] Convidar os amigos
+- [ ] PR de `develop` para `main` e convite aos amigos
 
 ## 10. Convenções
 
@@ -434,7 +481,8 @@ Marque `[x]` conforme avançar. Faça uma fase por vez e confirme que funciona a
 
 ### Git
 - Commits no padrão Conventional Commits em português: `feat: busca de filmes`, `fix: capa padrão quando imagem falha`, `docs: atualiza DECISOES`.
-- Branch por fase/funcionalidade (`feat/busca`), PR para `main`.
+- `main` guarda as versões prontas; `develop` é a branch de trabalho. Cada etapa sai de `develop` em branch própria (`feat/busca`) e volta por PR para `develop`. Versão pronta: PR de `develop` para `main` (DEC-018).
+- **O versionamento é feito pelo dono do projeto.** O Claude não faz commit, push, branch nem PR sem pedido explícito: edita os arquivos e, no fim da etapa, sugere a mensagem de commit.
 
 ### Qualidade
 - Testes unitários com o runner padrão do Angular CLI para utilitários e serviços (CSV, normalização, validação de nota).
@@ -443,7 +491,7 @@ Marque `[x]` conforme avançar. Faça uma fase por vez e confirme que funciona a
 
 ## 11. Limitações conhecidas do plano gratuito
 
-- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping semanal evita isso.
+- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping roda 2 vezes por semana para evitar isso (semanal ficaria no limite). Em repositório público, o GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
 - **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, configure um SMTP próprio gratuito ou desative a confirmação de e-mail. Ver DEC-015.
 - Vercel Hobby: uso pessoal/não comercial, limites de execução das Functions suficientes para o projeto.
 - TMDB exige atribuição: mostrar "Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB" e o logo no rodapé.
