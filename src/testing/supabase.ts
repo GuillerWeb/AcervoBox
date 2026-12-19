@@ -1,0 +1,71 @@
+import { Provider } from '@angular/core';
+import { createClient } from '@supabase/supabase-js';
+import { Database } from '../app/core/supabase/database.types';
+import { SessionStorage } from '../app/core/supabase/session-storage';
+import { SESSION_KEY, SUPABASE } from '../app/core/supabase/supabase';
+
+export interface FakeResponse {
+  status?: number;
+  body: unknown;
+}
+
+export interface FakeRequest {
+  path: string;
+  body: Record<string, unknown>;
+}
+
+export const ANA = { id: 'id-ana', email: 'ana@exemplo.com', identities: [{ id: '1' }] };
+
+export const ANA_SESSION = {
+  access_token: 'token-ana',
+  refresh_token: 'renova-ana',
+  token_type: 'bearer',
+  expires_in: 3600,
+  user: ANA,
+};
+
+/** Erro no formato do Supabase Auth. */
+export const authError = (status: number, code: string): FakeResponse => ({
+  status,
+  body: { code, message: code },
+});
+
+/**
+ * Cliente de verdade do Supabase, com a rede trocada por respostas prontas.
+ * A chave é o fim do caminho: `rpc/username_available`, `signup`, `token`, `profiles`.
+ */
+export function provideFakeSupabase(responses: Record<string, FakeResponse>) {
+  const requests: FakeRequest[] = [];
+  const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = new URL(input instanceof Request ? input.url : input).pathname;
+    requests.push({ path, body: JSON.parse(String(init?.body ?? '{}')) });
+    const key = Object.keys(responses).find((end) => path.endsWith(end));
+    if (!key) throw new TypeError('Failed to fetch');
+    const { status = 200, body } = responses[key];
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' },
+    });
+  };
+  const provider: Provider = {
+    provide: SUPABASE,
+    useFactory: (storage: SessionStorage) =>
+      createClient<Database>('https://teste.supabase.co', 'chave', {
+        auth: {
+          storage,
+          storageKey: SESSION_KEY,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+        global: { fetch: fakeFetch },
+      }),
+    deps: [SessionStorage],
+  };
+  return { provider, requests, responses };
+}
+
+/** Deixa a Ana com a sessão salva, como se ela já tivesse entrado antes. */
+export function storeAnaSession(): void {
+  const expires_at = Math.floor(Date.now() / 1000) + 3600;
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...ANA_SESSION, expires_at }));
+}

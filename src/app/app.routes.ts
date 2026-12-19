@@ -1,10 +1,12 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'acervo' },
   {
     // As duas telas dividem o layout, para a cena 3D não recomeçar ao trocar de uma para a outra.
     path: '',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/auth-layout.component').then((m) => m.AuthLayoutComponent),
     children: [
@@ -24,6 +26,7 @@ export const routes: Routes = [
   },
   {
     path: '',
+    canActivate: [authGuard],
     loadComponent: () => import('./core/layout/shell.component').then((m) => m.ShellComponent),
     children: [
       {

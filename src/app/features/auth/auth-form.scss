@@ -63,6 +63,29 @@ input {
   }
 }
 
+.keep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  min-height: 28px;
+  color: var(--ink);
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--wine);
+
+    &:focus-visible {
+      outline: 2px solid var(--wine);
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+  }
+}
+
 .message {
   margin-top: 6px;
   color: var(--ink-soft);
@@ -90,6 +113,11 @@ input {
 
   &:active {
     transform: translateY(1px);
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.75;
+    cursor: progress;
   }
 }
 

@@ -101,6 +101,33 @@ app-theme-toggle {
   margin-left: auto;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: -36px;
+
+  button {
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+}
+
+@media (max-width: 959px) {
+  .username {
+    display: none;
+  }
+}
+
 footer {
   margin-top: 96px;
   padding-block: 28px;

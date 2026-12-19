@@ -17,6 +17,13 @@
     </nav>
 
     <app-theme-toggle />
+
+    <div class="account">
+      @if (auth.profile(); as profile) {
+        <span class="username">{{ profile.username }}</span>
+      }
+      <button type="button" (click)="auth.signOut()">Sair</button>
+    </div>
   </div>
 </header>
 

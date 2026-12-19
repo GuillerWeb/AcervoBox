@@ -52,8 +52,9 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Senha com no mínimo 8 caracteres (validar na UI e configurar o mesmo mínimo no Supabase Auth).
 - Login por e-mail **ou** por nome de usuário (via função SQL que resolve o e-mail).
 - Logout. Rota protegida por guard.
-- Redefinição de senha: depende de SMTP próprio (ver DECISOES, DEC-015). Até lá, o link "Esqueci a senha" fica oculto.
-- Opção "Manter conectado" no login: comportamento a definir na etapa 5 (ver "Decisões pendentes" no DECISOES).
+- Redefinição de senha: depende de SMTP próprio (DEC-025). Até lá, o link "Esqueci a senha" fica oculto.
+- E-mail único: o cadastro recusa e-mail que já tem conta. Sem confirmação por e-mail (DEC-025).
+- "Manter conectado" no login: marcado, a sessão fica no `localStorage`; desmarcado, no `sessionStorage`, e termina ao fechar a aba (DEC-026).
 
 ### 3.2 Busca
 - Seletor de tipo: **Livro** ou **Filme**.
@@ -340,12 +341,13 @@ acervobox/
 │       └── logo/
 ├── src/
 │   ├── environments/
+│   ├── testing/                  # Supabase com a rede simulada, para os testes
 │   └── app/
 │       ├── app.config.ts
 │       ├── app.routes.ts
 │       ├── core/
 │       │   ├── layout/           # shell: menu e rodapé das telas com login
-│       │   ├── supabase/         # client, database.types.ts
+│       │   ├── supabase/         # supabase.ts (client), session-storage.ts, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
 │       │   └── api/              # search-api.service.ts (chama /api)
@@ -371,8 +373,8 @@ acervobox/
 |---|---|---|
 | `/entrar` | Login (e-mail ou usuário) | Não |
 | `/cadastro` | Cadastro | Não |
-| `/esqueci-senha` | Pedir redefinição de senha (só depois do SMTP, DEC-015) | Não |
-| `/redefinir-senha` | Criar nova senha pelo link do e-mail (só depois do SMTP, DEC-015) | Não |
+| `/esqueci-senha` | Pedir redefinição de senha (só depois do SMTP, DEC-025) | Não |
+| `/redefinir-senha` | Criar nova senha pelo link do e-mail (só depois do SMTP, DEC-025) | Não |
 | `/buscar` | Busca de livros/filmes | Sim |
 | `/acervo` | Meu acervo + exportar CSV | Sim |
 | `/amigos` | Lista de usuários | Sim |
@@ -427,13 +429,13 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Conferir desktop, celular, temas e `prefers-reduced-motion`
 
 ### Etapa 5 — Autenticação
-- [ ] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
-- [ ] Cadastro com checagem de username livre
-- [ ] Login por e-mail ou username
-- [ ] "Manter conectado" (definir e registrar)
-- [ ] Logout e `authGuard`
-- [ ] Confirmação de e-mail, SMTP e redefinição de senha (ver DEC-015)
-- [ ] URL do site e redirect URLs no Supabase
+- [x] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
+- [x] Cadastro com checagem de username livre e recusa de e-mail repetido
+- [x] Login por e-mail ou username
+- [x] "Manter conectado" (DEC-026)
+- [x] Logout, `authGuard` e `guestGuard`
+- [ ] No painel do Supabase: desligar a confirmação de e-mail e exigir senha de 8 caracteres (DEC-025)
+- [ ] Conferir no Supabase real: cadastro, e-mail repetido, login e RLS com duas contas
 
 ### Etapa 6 — Busca
 - [ ] Criar as chaves do TMDB e do Google Books e configurá-las na Vercel
@@ -470,6 +472,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Testes unitários do gerador de CSV
 
 ### Etapa 11 — Lançamento
+- [ ] Avaliar SMTP próprio e redefinição de senha, com a URL do site e as redirect URLs no Supabase (DEC-025)
 - [ ] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve
 - [ ] Revisão de acessibilidade, desempenho e segurança
 - [ ] README com prints, stack e como rodar localmente
@@ -517,6 +520,6 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 ## 11. Limitações conhecidas do plano gratuito
 
 - **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping roda 2 vezes por semana para evitar isso (semanal ficaria no limite). Em repositório público, o GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
-- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, configure um SMTP próprio gratuito ou desative a confirmação de e-mail. Ver DEC-015.
+- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, é preciso um SMTP próprio. Por isso a confirmação fica desligada (DEC-025).
 - Vercel Hobby: uso pessoal/não comercial, limites de execução das Functions suficientes para o projeto.
 - TMDB exige atribuição: mostrar "Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB" e o logo no rodapé.

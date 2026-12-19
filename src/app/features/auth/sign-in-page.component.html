@@ -41,14 +41,23 @@
     </div>
   </div>
 
+  <label class="keep">
+    <input type="checkbox" formControlName="keepSignedIn" />
+    Manter conectado
+  </label>
+
   <div>
-    <button class="submit" type="submit">Entrar</button>
+    <button class="submit" type="submit" [attr.aria-disabled]="pending()">
+      {{ pending() ? 'Entrando…' : 'Entrar' }}
+    </button>
     <div role="status">
-      @if (submitted() && form.valid) {
-        <p class="message">O acesso às contas ainda não foi aberto.</p>
+      @if (message()) {
+        <p class="message error">{{ message() }}</p>
       }
     </div>
   </div>
 
-  <p class="switch">Ainda não tem conta? <a routerLink="/cadastro">Criar conta</a></p>
+  <p class="switch">
+    Ainda não tem conta? <a routerLink="/cadastro" queryParamsHandling="preserve">Criar conta</a>
+  </p>
 </form>

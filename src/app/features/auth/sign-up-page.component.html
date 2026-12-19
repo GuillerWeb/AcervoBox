@@ -10,10 +10,22 @@
       autocapitalize="none"
       spellcheck="false"
       aria-describedby="username-message"
+      (blur)="checkUsername()"
       [attr.aria-invalid]="hasError('username')"
     />
-    <p id="username-message" class="message" [class.error]="hasError('username')">
-      Use de 3 a 20 letras sem acento, números ou sublinhado (_).
+    <p
+      id="username-message"
+      class="message"
+      aria-live="polite"
+      [class.error]="hasError('username')"
+    >
+      @if (form.controls.username.hasError('taken')) {
+        Esse nome de usuário já está em uso.
+      } @else if (isUsernameFree()) {
+        Esse nome está livre.
+      } @else {
+        Use de 3 a 20 letras sem acento, números ou sublinhado (_).
+      }
     </p>
   </div>
 
@@ -28,7 +40,12 @@
       [attr.aria-invalid]="hasError('email')"
     />
     <div id="email-message">
-      @if (hasError('email')) {
+      @if (form.controls.email.hasError('taken')) {
+        <p class="message error">
+          Já existe uma conta com esse e-mail.
+          <a routerLink="/entrar" queryParamsHandling="preserve">Entrar</a>
+        </p>
+      } @else if (hasError('email')) {
         <p class="message error">Escreva um e-mail completo, como nome&#64;exemplo.com.</p>
       }
     </div>
@@ -50,18 +67,28 @@
       </button>
     </div>
     <p id="new-password-message" class="message" [class.error]="hasError('password')">
-      Use pelo menos 8 caracteres.
+      @if (form.controls.password.hasError('weak')) {
+        Essa senha é fácil de adivinhar. Escolha outra.
+      } @else if (form.controls.password.hasError('maxlength')) {
+        Use no máximo 72 caracteres.
+      } @else {
+        Use pelo menos 8 caracteres.
+      }
     </p>
   </div>
 
   <div>
-    <button class="submit" type="submit">Criar conta</button>
+    <button class="submit" type="submit" [attr.aria-disabled]="pending()">
+      {{ pending() ? 'Criando…' : 'Criar conta' }}
+    </button>
     <div role="status">
-      @if (submitted() && form.valid) {
-        <p class="message">O cadastro ainda não foi aberto.</p>
+      @if (message()) {
+        <p class="message">{{ message() }}</p>
       }
     </div>
   </div>
 
-  <p class="switch">Já tem conta? <a routerLink="/entrar">Entrar</a></p>
+  <p class="switch">
+    Já tem conta? <a routerLink="/entrar" queryParamsHandling="preserve">Entrar</a>
+  </p>
 </form>

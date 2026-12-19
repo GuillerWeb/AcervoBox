@@ -11,8 +11,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 
 | Tema | Quando | Sugestão |
 |---|---|---|
-| E-mail: SMTP próprio ou sem confirmação (DEC-015) | Etapa 5 | — |
-| "Manter conectado" no login | Etapa 5 | Marcado: sessão em `localStorage`. Desmarcado: `sessionStorage`. |
+| SMTP próprio e redefinição de senha (DEC-025) | Antes do lançamento | Avaliar um serviço gratuito |
 | Biblioteca de gráficos | Etapa 9 | Avaliar SVG próprio antes de adicionar dependência |
 | Repositório público ou privado | Antes do lançamento | Sem bloqueio: o código não traz nome completo nem chave secreta |
 
@@ -161,7 +160,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-015 — E-mails de confirmação e redefinição de senha
 
 - **Data:** 2026-12-18
-- **Status:** Pendente (decidir na etapa 5)
+- **Status:** Substituída por DEC-025
 - **Contexto:** Sem SMTP próprio, o envio de e-mails do Supabase é muito limitado.
 - **Decisão:** A definir: (a) configurar um SMTP gratuito ou (b) desativar a confirmação de e-mail.
 - **Motivos:** —
@@ -257,3 +256,23 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** O defeito estava no modelo do livro, não nos tempos. A compilação em paralelo evita travar o formulário. O nome completo não deve ficar em código que pode ser público.
 - **Alternativas rejeitadas:** Ajustar só os tempos do protótipo; modelo pronto em glTF, mais pesado e sem controle por folha; vídeo, sem interação.
 - **Consequências:** A cena não é mais igual ao protótipo. "Manter conectado", "Esqueci a senha" e o aviso de nome disponível só aparecem quando funcionarem (etapa 5). Até lá, `/entrar` e `/cadastro` validam os campos, mas não enviam nada.
+
+### DEC-025 — Cadastro sem confirmação por e-mail, com e-mail único
+
+- **Data:** 2026-12-19
+- **Status:** Aceita (substitui a DEC-015)
+- **Contexto:** Sem SMTP próprio, o Supabase quase não envia e-mails. O dono do projeto quer cadastro sem confirmação, mas com a verificação de e-mails já existentes.
+- **Decisão:** Desligar a confirmação no Supabase. Quem se cadastra entra na hora. O e-mail vai em minúsculas e sem espaços, e o Supabase Auth recusa o que já tem conta; a tela marca o campo e oferece entrar. O formulário exige domínio completo. Senha de 8 a 72 caracteres.
+- **Motivos:** Cadastro simples para o grupo. A garantia de e-mail único fica no servidor, não na tela.
+- **Alternativas rejeitadas:** SMTP agora, por exigir mais um serviço; consulta pública de e-mail antes do envio, que deixaria testar endereços sem tentar o cadastro.
+- **Consequências:** Ninguém prova que é dono do e-mail: dá para usar um endereço que não existe ou de outra pessoa. O aviso de e-mail repetido revela que ele tem conta. Quem esquecer a senha depende do dono do projeto até haver SMTP.
+
+### DEC-026 — Sessão no navegador e proteção das rotas
+
+- **Data:** 2026-12-19
+- **Status:** Aceita
+- **Contexto:** O login precisa de "Manter conectado", e as páginas do acervo só podem abrir para quem entrou.
+- **Decisão:** Marcado (padrão), a sessão fica no `localStorage`; desmarcado, no `sessionStorage`, e termina ao fechar a aba. `authGuard` leva o visitante a `/entrar` e guarda a página pedida em `?voltar=`, que só aceita caminhos do próprio site. `guestGuard` tira das telas de auth quem já entrou. "Sair" encerra só o aparelho em uso. Token vindo na URL é ignorado. O limite de aviso do pacote inicial sobe de 500 kB para 600 kB.
+- **Motivos:** Comportamento conhecido pelas pessoas, sem servidor próprio. O cliente do Supabase é necessário já na primeira tela.
+- **Alternativas rejeitadas:** Cookie `HttpOnly`, que exigiria um servidor; sair de todos os aparelhos de uma vez.
+- **Consequências:** As guardas são conveniência da tela; quem protege os dados é o RLS. Cada aba sem "Manter conectado" tem a própria sessão. O pacote inicial tem cerca de 126 kB transferidos.

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
 @Component({
@@ -10,6 +11,9 @@ import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellComponent {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
   protected readonly links = [
     {
       path: '/buscar',
@@ -27,6 +31,13 @@ export class ShellComponent {
       icon: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c.4-4 3-6 6.5-6s6.1 2 6.5 6M16 4.5a3.5 3.5 0 010 6.2M18 14.5c2 .8 3.2 2.6 3.5 5.5',
     },
   ];
+
+  constructor() {
+    // Vale para o botão Sair, para a saída feita em outra aba e para a sessão que expirou.
+    effect(() => {
+      if (!this.auth.session()) void this.router.navigateByUrl('/entrar');
+    });
+  }
 
   protected skipToContent(event: Event, content: HTMLElement): void {
     // Com <base href="/">, seguir a âncora sairia da página atual.
