@@ -227,3 +227,13 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** São os padrões atuais do Angular CLI; o nome com tipo segue a convenção já definida no `CLAUDE.md`.
 - **Alternativas rejeitadas:** Karma (em descontinuação no CLI) e nomes curtos do guia de 2025 (`nome.ts`).
 - **Consequências:** Sem `zone.js`, a tela atualiza por signals. `NgZone.runOutsideAngular`, citado no guia do login 3D, deixa de ser necessário.
+
+### DEC-022 — Identidade visual: estante, ficha catalográfica e cinemateca
+
+- **Data:** 2026-12-18
+- **Status:** Aceita
+- **Contexto:** O dono do projeto tem um style guide e telas no Google Stitch e pediu algo semelhante, sem cópia literal e sem aparência de tela gerada por IA.
+- **Decisão:** Manter do Stitch a paleta (papel, bordô, verde, ouro velho) e as fontes Libre Caslon Text e Literata. O elemento central é a estante: cada item é uma lombada, com livros em tecido e filmes com perfuração de película, separados por ano de término. A lombada escolhida abre a ficha. Tema escuro em verde de biblioteca. Fontes servidas pelo próprio site (`@fontsource`).
+- **Motivos:** Liga o site à biblioteca 3D do login e mostra o acervo como objeto, não como lista de cartões. Fontes locais evitam chamadas ao Google.
+- **Alternativas rejeitadas:** Copiar as telas do Stitch; Courier em caixa alta no menu, nos botões e nos rótulos; etiquetas LIVRO/FILME; Schibsted Grotesk como fonte da interface.
+- **Consequências:** As telas de entrar e cadastro (etapa 4) mantêm o protótipo 3D, e as fontes do formulário serão alinhadas a esta decisão. Com acervo grande, a estante rola para o lado.

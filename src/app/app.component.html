@@ -1,5 +1,42 @@
-<main>
-  <h1>AcervoBox</h1>
-  <p>Seu acervo de livros e filmes. Em construção.</p>
+<a class="skip" href="#conteudo" (click)="skipToContent($event, content)">Pular para o conteúdo</a>
+
+<header>
+  <div class="page bar">
+    <a class="brand" routerLink="/acervo" aria-label="AcervoBox, ir para o meu acervo">
+      <img src="assets/logo/logo-simbolo.png" alt="" width="37" height="36" />
+      <span>AcervoBox</span>
+    </a>
+
+    <nav aria-label="Principal">
+      @for (link of links; track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>
+          {{ link.label }}
+        </a>
+      }
+    </nav>
+
+    <button
+      class="theme"
+      type="button"
+      [attr.aria-label]="themeLabel()"
+      [title]="themeLabel()"
+      (click)="theme.toggle()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8.5 4h7l3.5 9H5zM12 13v7M8 20h8" />
+        @if (theme.theme() === 'escuro') {
+          <path d="M5.5 16L4 18M18.500 16l1.500 2" />
+        }
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main id="conteudo" tabindex="-1" #content>
+  <router-outlet />
 </main>
-<router-outlet />
+
+<footer>
+  <p class="page">Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.</p>
+</footer>

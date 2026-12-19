@@ -1,0 +1,151 @@
+:host {
+  --board-height: 44px;
+
+  display: block;
+  background: var(--wood);
+}
+
+.scroller {
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-color: var(--board-edge) var(--board);
+  /* A tábua ocupa a largura toda, mesmo com poucos livros. */
+  box-shadow: inset 0 calc(-1 * var(--board-height)) 0 var(--board);
+}
+
+.row {
+  display: flex;
+  gap: 28px;
+  width: max-content;
+  min-width: 100%;
+  padding: 40px max(var(--gutter), calc((100% - var(--page)) / 2)) 0;
+}
+
+.group {
+  flex: none;
+}
+
+.spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 264px;
+}
+
+.spine {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 26px 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--cloth);
+  color: var(--cloth-ink);
+  --roundness:
+    inset 5px 0 5px -4px rgb(255 255 255 / 0.28), inset -7px 0 7px -5px rgb(0 0 0 / 0.55);
+  box-shadow: var(--roundness);
+  transform-origin: bottom;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+
+  /* Filetes no pé e na cabeça, como nos livros de tecido. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 6px;
+    border-block: 1px solid var(--cloth-ink);
+    opacity: 0.6;
+  }
+
+  &::before {
+    top: 12px;
+  }
+
+  &::after {
+    bottom: 12px;
+  }
+
+  span {
+    max-height: 100%;
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 400 0.875rem/1.3 var(--font-title);
+  }
+
+  &:hover {
+    transform: translateY(2px) scale(1.03);
+  }
+
+  /* Puxada para a frente: o pé passa da beirada da tábua. */
+  &[aria-selected='true'] {
+    z-index: 1;
+    transform: translateY(6px) scale(1.1);
+    box-shadow:
+      var(--roundness),
+      0 0 16px 4px rgb(0 0 0 / 0.5);
+  }
+
+  &:focus-visible {
+    z-index: 2;
+    outline-color: #f3e3c2;
+    outline-offset: 2px;
+  }
+}
+
+/* Filmes: perfuração de película dos dois lados. */
+.film {
+  width: 48px;
+  padding-block: 12px;
+  border-radius: 0;
+
+  &::before,
+  &::after {
+    inset-block: 0;
+    width: 5px;
+    height: auto;
+    border: 0;
+    opacity: 0.72;
+    background: repeating-linear-gradient(
+      transparent 0 5px,
+      var(--cloth-ink) 5px 12px,
+      transparent 12px 15px
+    );
+  }
+
+  &::before {
+    inset-inline: 4px auto;
+  }
+
+  &::after {
+    inset-inline: auto 4px;
+  }
+}
+
+/* Plaquinha de latão com o ano, presa na tábua. */
+.plate {
+  display: inline-block;
+  height: 26px;
+  margin: 9px 0;
+  padding: 0 12px;
+  border-radius: 2px;
+  background: var(--brass);
+  color: #1f1b16;
+  font: 400 0.875rem/26px var(--font-title);
+  vertical-align: top;
+}
+
+@media (max-width: 719px) {
+  .row {
+    gap: 24px;
+    padding-top: 32px;
+  }
+
+  .spines {
+    height: 224px;
+  }
+}

@@ -380,7 +380,7 @@ Rotas com `loadComponent` (lazy). Sem sessão → redireciona para `/entrar`.
 
 Marque `[x]` conforme avançar. Faça uma etapa por vez e confirme que funciona antes de seguir. O trabalho é feito direto na `develop` (DEC-020).
 
-As referências visuais ficam **fora do repositório**, na pasta acima dele: `../login-3d/` (entrar e cadastro) e `../stitch/` (demais telas, quando existirem).
+As referências visuais ficam **fora do repositório**, na pasta acima dele: `../login-3d/` (entrar e cadastro) e o projeto "AcervoBox — Livros e Filmes" no Google Stitch (demais telas). Servem de base, não de cópia literal.
 
 ### Etapa 0 — Documentação
 - [x] Criar repositório no GitHub com `main` e `develop`
@@ -394,10 +394,11 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Conectar o repositório à Vercel
 
 ### Etapa 2 — Base visual
-- [ ] Tokens de cor (claro e escuro) e fontes Literata e Schibsted Grotesk, vindos da referência do login
-- [ ] `ThemeService` e script que aplica o tema antes de o Angular subir
-- [ ] Logo, favicon e `public/assets/capa-padrao.svg`
-- [ ] Layout com menu e rodapé (atribuição do TMDB)
+- [x] Tokens de cor (claro e escuro) e fontes Libre Caslon Text, Literata e Courier Prime, baseados no style guide do Stitch (DEC-022)
+- [x] `ThemeService` e script que aplica o tema antes de o Angular subir
+- [x] Logo, favicon e `public/assets/capa-padrao.svg`
+- [x] Layout com menu e rodapé (texto de atribuição do TMDB)
+- [x] Tela "Meu acervo" com estante, ficha e índice, usando dados de exemplo (`sample-entries.ts`)
 
 ### Etapa 3 — Banco de dados
 - [ ] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
@@ -436,14 +437,15 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Forma de rodar `/api` junto com o Angular no ambiente local
 - [ ] `SearchApiService` no Angular
 - [ ] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
-- [ ] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
+- [ ] Logo do TMDB no rodapé, junto do texto de atribuição
+- [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
 
 ### Etapa 7 — Acervo
 - [ ] `StarRatingComponent` (0–5, meia estrela, teclado, `ControlValueAccessor` ou `model()`)
 - [ ] Formulário de entrada: status, data de término, nota, opinião (contador 0/500)
 - [ ] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
 - [ ] Editar e remover
-- [ ] Tela "Meu acervo" com filtros e ordenação
+- [ ] Tela "Meu acervo" com dados do Supabase no lugar dos de exemplo, e filtros de status, nota mínima e ano
 - [ ] Marcar na busca os resultados que já estão no acervo
 
 ### Etapa 8 — Amigos
@@ -476,6 +478,12 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - Nomes de arquivos em kebab-case (`star-rating.component.ts`).
 - Datas: armazenar `date`/`timestamptz`; exibir em `pt-BR` (`registerLocaleData` + `LOCALE_ID`).
 - Nota: tratar como `number | null`; exibir com vírgula (`4,5`).
+
+### Visual (DEC-022)
+- Cores só pelos tokens de `src/styles.scss`, com os dois temas conferidos.
+- Libre Caslon Text nos títulos, Literata no texto e na interface, Courier Prime **só** no número da ficha.
+- Sem texto em caixa alta, sem etiquetas coloridas de tipo e sem `A · B · C`: usar frases ("Filme de Orson Welles, 1941").
+- A cor de encadernação do item (`bindingFor`) é a mesma na estante, na capa e no índice.
 
 ### Banco
 - Toda alteração de schema vira um arquivo novo em `supabase/migrations/` (nunca editar migração já aplicada).
