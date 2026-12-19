@@ -1,0 +1,22 @@
+<app-auth-scene [panelWidth]="460" />
+
+<header>
+  <p class="brand">
+    <img src="assets/logo/logo-simbolo.png" alt="" width="35" height="34" />
+    <span>AcervoBox</span>
+  </p>
+  <app-theme-toggle />
+</header>
+
+<div class="plate">
+  <p class="pitch">Tudo o que você leu e assistiu, numerado na sua estante.</p>
+  <p>Seus amigos veem o seu acervo, e você vê o deles.</p>
+</div>
+
+<main>
+  <div class="card">
+    <router-outlet />
+  </div>
+</main>
+
+<p class="hint">Passe o mouse nas estantes e na luminária.</p>

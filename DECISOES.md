@@ -14,7 +14,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 | E-mail: SMTP próprio ou sem confirmação (DEC-015) | Etapa 5 | — |
 | "Manter conectado" no login | Etapa 5 | Marcado: sessão em `localStorage`. Desmarcado: `sessionStorage`. |
 | Biblioteca de gráficos | Etapa 9 | Avaliar SVG próprio antes de adicionar dependência |
-| Repositório público ou privado | Antes da etapa 4 | — |
+| Repositório público ou privado | Antes do lançamento | Sem bloqueio: o código não traz nome completo nem chave secreta |
 
 ## Decisões
 
@@ -247,3 +247,13 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Duas barreiras (privilégio e RLS) em vez de uma. O teste não precisa de Docker nem toca no banco real.
 - **Alternativas rejeitadas:** Testar só à mão no SQL Editor; pgTAP com o Supabase local, que exige Docker.
 - **Consequências:** Tabela ou view nova precisa de `grant` explícito para aparecer na API. O PGlite simula só uma parte do Supabase, então o banco real ainda precisa de uma conferência após aplicar as migrações.
+
+### DEC-024 — Livro do login refeito e telas de auth com a identidade do site
+
+- **Data:** 2026-12-19
+- **Status:** Aceita (altera parte da DEC-016)
+- **Contexto:** No protótipo, o livro abria como dois blocos rígidos, a lombada ficava em pé entre as páginas e as folhas trocavam de conteúdo. O dono do projeto pediu a melhor animação possível.
+- **Decisão:** Refazer o livro com geometria calculada: a lombada deita conforme as folhas passam, cada pilha engrossa ou afina e cada folha curva sem esticar. A câmera começa perto e recua. Os shaders são compilados em paralelo antes do primeiro quadro. O formulário usa a ficha e as fontes da DEC-022. A dedicatória escondida traz só o primeiro nome.
+- **Motivos:** O defeito estava no modelo do livro, não nos tempos. A compilação em paralelo evita travar o formulário. O nome completo não deve ficar em código que pode ser público.
+- **Alternativas rejeitadas:** Ajustar só os tempos do protótipo; modelo pronto em glTF, mais pesado e sem controle por folha; vídeo, sem interação.
+- **Consequências:** A cena não é mais igual ao protótipo. "Manter conectado", "Esqueci a senha" e o aviso de nome disponível só aparecem quando funcionarem (etapa 5). Até lá, `/entrar` e `/cadastro` validam os campos, mas não enviam nada.

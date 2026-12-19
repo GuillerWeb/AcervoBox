@@ -97,21 +97,8 @@ svg {
   stroke-linejoin: round;
 }
 
-.theme {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+app-theme-toggle {
   margin-left: auto;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-soft);
-
-  &:hover {
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-    color: var(--ink);
-  }
 }
 
 footer {

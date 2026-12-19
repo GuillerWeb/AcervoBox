@@ -1,0 +1,164 @@
+/* A cena ocupa a tela toda; o que fica por cima dela deixa o ponteiro passar. */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 460px;
+  min-height: 100dvh;
+  pointer-events: none;
+}
+
+app-auth-scene {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+
+header,
+.plate,
+main,
+.hint {
+  position: relative;
+}
+
+header {
+  position: absolute;
+  top: 32px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 14px;
+  background: var(--card);
+  border-radius: 3px;
+  box-shadow: 0 6px 20px -8px rgb(20 10 4 / 60%);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: italic 600 1.375rem/1 var(--font-body);
+  letter-spacing: -0.01em;
+}
+
+app-theme-toggle {
+  pointer-events: auto;
+}
+
+/* Porta-etiqueta de latão, como os que identificam as prateleiras. */
+.plate {
+  align-self: start;
+  justify-self: start;
+  max-width: 450px;
+  margin: 116px 24px 0 40px;
+  padding: 22px 26px 24px;
+  background: var(--card);
+  border: 5px solid var(--brass);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 5px rgb(40 20 5 / 30%),
+    0 10px 28px -10px rgb(20 10 4 / 65%);
+
+  p + p {
+    margin-top: 12px;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+}
+
+.pitch {
+  font: 400 clamp(1.5rem, 1rem + 1.2vw, 2rem) / 1.2 var(--font-title);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+main {
+  display: grid;
+  align-items: center;
+  padding: 32px 40px 32px 0;
+}
+
+/* A mesma ficha de fichário do acervo: margem vermelha e furo da vareta. */
+.card {
+  position: relative;
+  padding: 36px 36px 76px 60px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 28px 60px -24px rgb(20 10 4 / 70%);
+  pointer-events: auto;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 38px;
+    border-left: 1px solid color-mix(in srgb, var(--wine) 55%, transparent);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
+    border-radius: 50%;
+    background: var(--wood);
+    box-shadow: inset 0 2px 3px rgb(0 0 0 / 60%);
+  }
+}
+
+.hint {
+  position: absolute;
+  bottom: 24px;
+  left: 40px;
+  padding: 5px 12px;
+  background: var(--card);
+  border-radius: 3px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+@media (hover: none), (max-height: 720px) {
+  .hint {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  :host {
+    display: block;
+    pointer-events: auto;
+  }
+
+  app-auth-scene {
+    position: relative;
+    inset: auto;
+    height: min(78vw, 380px);
+  }
+
+  header {
+    top: 12px;
+    left: 12px;
+  }
+
+  .plate,
+  .hint {
+    display: none;
+  }
+
+  main {
+    max-width: 520px;
+    margin: -28px auto 0;
+    padding: 0 12px 40px;
+  }
+
+  .card {
+    padding: 28px 22px 68px 42px;
+    box-shadow: 0 2px 0 var(--line);
+
+    &::before {
+      left: 24px;
+    }
+  }
+}

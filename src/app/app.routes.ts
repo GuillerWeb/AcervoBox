@@ -3,24 +3,50 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'acervo' },
   {
-    path: 'acervo',
-    title: 'Meu acervo | AcervoBox',
+    // As duas telas dividem o layout, para a cena 3D não recomeçar ao trocar de uma para a outra.
+    path: '',
     loadComponent: () =>
-      import('./features/collection/collection-page.component').then(
-        (m) => m.CollectionPageComponent,
-      ),
+      import('./features/auth/auth-layout.component').then((m) => m.AuthLayoutComponent),
+    children: [
+      {
+        path: 'entrar',
+        title: 'Entrar | AcervoBox',
+        loadComponent: () =>
+          import('./features/auth/sign-in-page.component').then((m) => m.SignInPageComponent),
+      },
+      {
+        path: 'cadastro',
+        title: 'Criar conta | AcervoBox',
+        loadComponent: () =>
+          import('./features/auth/sign-up-page.component').then((m) => m.SignUpPageComponent),
+      },
+    ],
   },
   {
-    path: 'buscar',
-    title: 'Buscar | AcervoBox',
-    loadComponent: () =>
-      import('./features/search/search-page.component').then((m) => m.SearchPageComponent),
-  },
-  {
-    path: 'amigos',
-    title: 'Amigos | AcervoBox',
-    loadComponent: () =>
-      import('./features/users/users-page.component').then((m) => m.UsersPageComponent),
+    path: '',
+    loadComponent: () => import('./core/layout/shell.component').then((m) => m.ShellComponent),
+    children: [
+      {
+        path: 'acervo',
+        title: 'Meu acervo | AcervoBox',
+        loadComponent: () =>
+          import('./features/collection/collection-page.component').then(
+            (m) => m.CollectionPageComponent,
+          ),
+      },
+      {
+        path: 'buscar',
+        title: 'Buscar | AcervoBox',
+        loadComponent: () =>
+          import('./features/search/search-page.component').then((m) => m.SearchPageComponent),
+      },
+      {
+        path: 'amigos',
+        title: 'Amigos | AcervoBox',
+        loadComponent: () =>
+          import('./features/users/users-page.component').then((m) => m.UsersPageComponent),
+      },
+    ],
   },
   { path: '**', redirectTo: 'acervo' },
 ];

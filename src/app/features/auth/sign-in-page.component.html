@@ -1,0 +1,54 @@
+<form novalidate [formGroup]="form" (ngSubmit)="submit($event)">
+  <h1>Entrar</h1>
+
+  <div>
+    <label for="login">Usuário ou e-mail</label>
+    <input
+      id="login"
+      formControlName="login"
+      autocomplete="username"
+      autocapitalize="none"
+      spellcheck="false"
+      aria-describedby="login-message"
+      [attr.aria-invalid]="submitted() && form.controls.login.invalid"
+    />
+    <div id="login-message">
+      @if (submitted() && form.controls.login.invalid) {
+        <p class="message error">Escreva seu nome de usuário ou e-mail.</p>
+      }
+    </div>
+  </div>
+
+  <div>
+    <label for="password">Senha</label>
+    <div class="password">
+      <input
+        id="password"
+        formControlName="password"
+        autocomplete="current-password"
+        aria-describedby="password-message"
+        [type]="showPassword() ? 'text' : 'password'"
+        [attr.aria-invalid]="submitted() && form.controls.password.invalid"
+      />
+      <button type="button" (click)="showPassword.set(!showPassword())">
+        {{ showPassword() ? 'Ocultar' : 'Mostrar' }}<span class="sr-only"> senha</span>
+      </button>
+    </div>
+    <div id="password-message">
+      @if (submitted() && form.controls.password.invalid) {
+        <p class="message error">Escreva sua senha.</p>
+      }
+    </div>
+  </div>
+
+  <div>
+    <button class="submit" type="submit">Entrar</button>
+    <div role="status">
+      @if (submitted() && form.valid) {
+        <p class="message">O acesso às contas ainda não foi aberto.</p>
+      }
+    </div>
+  </div>
+
+  <p class="switch">Ainda não tem conta? <a routerLink="/cadastro">Criar conta</a></p>
+</form>

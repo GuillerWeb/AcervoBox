@@ -1,19 +1,19 @@
 import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { AppComponent } from './app.component';
-import { appConfig } from './app.config';
+import { appConfig } from '../../app.config';
+import { ShellComponent } from './shell.component';
 
-describe('AppComponent', () => {
+describe('ShellComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [ShellComponent],
       providers: appConfig.providers,
     });
   });
 
   it('marca no menu a página atual', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
+    const fixture = TestBed.createComponent(ShellComponent);
     await TestBed.inject(Router).navigateByUrl('/amigos');
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
@@ -21,7 +21,7 @@ describe('AppComponent', () => {
   });
 
   it('mostra a atribuição exigida pelo TMDB', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
+    const fixture = TestBed.createComponent(ShellComponent);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('footer')?.textContent).toContain('API do TMDB');

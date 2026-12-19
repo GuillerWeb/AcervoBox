@@ -1,0 +1,99 @@
+form {
+  display: grid;
+  gap: 20px;
+}
+
+h1 {
+  margin-bottom: 4px;
+  font-size: 2rem;
+}
+
+label {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+/* Campos como linhas a preencher na ficha. */
+input {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1.5px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.125rem;
+  outline: none;
+
+  &:focus {
+    border-bottom-color: var(--wine);
+    box-shadow: 0 1.5px 0 var(--wine);
+  }
+
+  &[aria-invalid='true'] {
+    border-bottom-color: var(--wine);
+  }
+}
+
+.password {
+  position: relative;
+
+  input {
+    padding-right: 84px;
+  }
+
+  button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+}
+
+.message {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+
+  &.error {
+    color: var(--wine);
+  }
+}
+
+.submit {
+  width: 100%;
+  height: 50px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--wine);
+  color: var(--on-wine);
+  font-weight: 600;
+
+  &:hover {
+    background: color-mix(in srgb, var(--wine) 88%, var(--ink));
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+}
+
+.switch {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}

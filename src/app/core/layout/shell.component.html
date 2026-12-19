@@ -16,20 +16,7 @@
       }
     </nav>
 
-    <button
-      class="theme"
-      type="button"
-      [attr.aria-label]="themeLabel()"
-      [title]="themeLabel()"
-      (click)="theme.toggle()"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M8.5 4h7l3.5 9H5zM12 13v7M8 20h8" />
-        @if (theme.theme() === 'escuro') {
-          <path d="M5.5 16L4 18M18.500 16l1.500 2" />
-        }
-      </svg>
-    </button>
+    <app-theme-toggle />
   </div>
 </header>
 

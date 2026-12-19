@@ -344,12 +344,13 @@ acervobox/
 │       ├── app.config.ts
 │       ├── app.routes.ts
 │       ├── core/
+│       │   ├── layout/           # shell: menu e rodapé das telas com login
 │       │   ├── supabase/         # client, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
-│       │   ├── components/       # star-rating, cover-image, empty-state
+│       │   ├── components/       # star-rating, cover-image, theme-toggle, empty-state
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
@@ -417,12 +418,13 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Conferir no Supabase real que o visitante não lê as tabelas
 
 ### Etapa 4 — Entrar e cadastro, visual
-- [ ] Portar os módulos da cena para TypeScript estrito, sem mudar números, cores nem tempos
-- [ ] `dispose()` liberando também geometrias, materiais e texturas
-- [ ] `AuthSceneComponent` com import dinâmico (Three.js fora do bundle inicial)
-- [ ] `AuthLayoutComponent` compartilhado; a cena não é remontada ao trocar de tela
-- [ ] Telas `/entrar` e `/cadastro` com validação dos campos
-- [ ] Conferir desktop, celular, temas e `prefers-reduced-motion`
+- [x] Portar os módulos da cena para TypeScript estrito
+- [x] Refazer o livro: lombada que deita, miolo que se divide folha a folha e papel que curva (DEC-024)
+- [x] `dispose()` liberando também geometrias, materiais e texturas
+- [x] `AuthSceneComponent` com import dinâmico (Three.js fora do bundle inicial)
+- [x] `AuthLayoutComponent` compartilhado; a cena não é remontada ao trocar de tela
+- [x] Telas `/entrar` e `/cadastro` com validação dos campos (o envio entra na etapa 5)
+- [x] Conferir desktop, celular, temas e `prefers-reduced-motion`
 
 ### Etapa 5 — Autenticação
 - [ ] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
@@ -489,6 +491,12 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - Libre Caslon Text nos títulos, Literata no texto e na interface, Courier Prime **só** no número da ficha.
 - Sem texto em caixa alta, sem etiquetas coloridas de tipo e sem `A · B · C`: usar frases ("Filme de Orson Welles, 1941").
 - A cor de encadernação do item (`bindingFor`) é a mesma na estante, na capa e no índice.
+
+### Cena 3D (DEC-024)
+- O livro tem a geometria em `book-shape.ts` (cálculo puro, com testes) e as malhas em `book.ts`.
+- Movimento sempre em função do tempo, nunca por quadro.
+- Textura, material ou malha nova precisa estar na cena, para o `dispose()` liberar.
+- A página escondida do livro é surpresa: sem dica na interface e sem explicação no README.
 
 ### Banco
 - Toda alteração de schema vira um arquivo novo em `supabase/migrations/` (nunca editar migração já aplicada).
