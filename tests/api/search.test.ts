@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import { CLASSICS } from '../../api/_lib/classics.js';
+import { GET as getFeaturedBooks } from '../../api/featured/books.js';
+import { GET as getFeaturedFilms } from '../../api/featured/films.js';
+import { GET as getBooks } from '../../api/search/books.js';
+import { GET as getFilms } from '../../api/search/films.js';
+
+type Reply = { status?: number; body?: unknown } | Error;
+
+const OPEN_LIBRARY = {
+  numFound: 45,
+  docs: [
+    {
+      key: '/works/OL1W',
+      title: 'The Little Prince',
+      author_name: ['Antoine de Saint-Exupéry'],
+      first_publish_year: 1943,
+      cover_i: 1,
+      editions: { docs: [{ title: 'O pequeno príncipe', cover_i: 2 }] },
+    },
+    { key: '/works/OL2W', title: 'Sem capa' },
+  ],
+};
+
+let requests: URL[] = [];
+
+/** Troca a rede por respostas prontas, escolhidas pelo começo do endereço. */
+function reply(replies: Record<string, Reply>): void {
+  mock.method(globalThis, 'fetch', async (url: URL) => {
+    requests.push(url);
+    const key = Object.keys(replies).find((start) => (url.host + url.pathname).startsWith(start));
+    const found = key ? replies[key] : undefined;
+    if (!found || found instanceof Error) throw found ?? new Error(`sem resposta para ${url}`);
+    return Response.json(found.body ?? {}, { status: found.status ?? 200 });
+  });
+}
+
+async function call(get: typeof getBooks, query: string) {
+  const response = await get(new Request(`http://localhost/api?${query}`));
+  return { status: response.status, headers: response.headers, body: await response.json() };
+}
+
+beforeEach(() => {
+  requests = [];
+  process.env['TMDB_API_TOKEN'] = 'token-secreto';
+  process.env['GOOGLE_BOOKS_API_KEY'] = 'chave-secreta';
+  mock.method(console, 'error', () => undefined);
+});
+afterEach(() => mock.restoreAll());
+
+test('filmes: junta diretor e gêneros e monta a capa', async () => {
+  reply({
+    'api.themoviedb.org/3/search/movie': {
+      body: {
+        page: 1,
+        total_pages: 2,
+        results: [
+          { id: 603, title: 'Matrix' },
+          { id: 9, title: 'Sem detalhes', release_date: '', poster_path: null },
+        ],
+      },
+    },
+    'api.themoviedb.org/3/movie/603': {
+      body: {
+        id: 603,
+        title: 'Matrix',
+        original_title: 'The Matrix',
+        release_date: '1999-03-31',
+        poster_path: '/m.jpg',
+        genres: [{ name: 'Ação' }],
+        credits: {
+          crew: [
+            { job: 'Director', name: 'Lana Wachowski' },
+            { job: 'Director', name: 'Lilly Wachowski' },
+            { job: 'Writer', name: 'Outra pessoa' },
+          ],
+        },
+      },
+    },
+    'api.themoviedb.org/3/movie/9': { status: 500 },
+  });
+  const { status, headers, body } = await call(getFilms, 'q=matrix&year=1999');
+  assert.equal(status, 200);
+  assert.match(headers.get('cache-control') ?? '', /s-maxage=86400/);
+  assert.equal(body.hasMore, true);
+  assert.deepEqual(body.results[0], {
+    type: 'film',
+    source: 'tmdb',
+    externalId: '603',
+    title: 'Matrix',
+    originalTitle: 'The Matrix',
+    creators: ['Lana Wachowski', 'Lilly Wachowski'],
+    year: 1999,
+    coverUrl: 'https://image.tmdb.org/t/p/w342/m.jpg',
+    genres: ['Ação'],
+  });
+  assert.deepEqual([body.results[1].year, body.results[1].coverUrl], [null, null]);
+  assert.equal(requests[0].searchParams.get('language'), 'pt-BR');
+  assert.equal(requests[0].searchParams.get('primary_release_year'), '1999');
+});
+
+test('filmes: avisa quando a chave falta ou é recusada', async () => {
+  reply({ 'api.themoviedb.org': { status: 401 } });
+  assert.deepEqual((await call(getFilms, 'q=a')).body, { error: 'missing-key' });
+  delete process.env['TMDB_API_TOKEN'];
+  const { status, headers, body } = await call(getFilms, 'q=a');
+  assert.deepEqual([status, body.error], [503, 'missing-key']);
+  assert.equal(headers.get('cache-control'), 'no-store');
+});
+
+test('livros: usa o Google, com filtros e capa em https', async () => {
+  reply({
+    'www.googleapis.com/books': {
+      body: {
+        totalItems: 1,
+        items: [
+          {
+            id: 'g1',
+            volumeInfo: {
+              title: 'Dom Casmurro',
+              authors: ['Machado de Assis'],
+              publishedDate: '1899',
+              imageLinks: { thumbnail: 'http://books.google.com/c?id=g1&zoom=1&edge=curl' },
+            },
+          },
+          {
+            id: 'g2',
+            volumeInfo: {
+              title: 'Helena',
+              industryIdentifiers: [{ type: 'ISBN_13', identifier: '9788535910663' }],
+            },
+          },
+          { id: 'g3' },
+        ],
+      },
+    },
+  });
+  const { body } = await call(getBooks, 'title=dom "casmurro"&author=machado&lang=pt');
+  assert.equal(body.source, 'google_books');
+  assert.deepEqual(
+    body.results.map((book: { coverUrl: string }) => book.coverUrl),
+    [
+      'https://books.google.com/c?id=g1&zoom=1',
+      'https://covers.openlibrary.org/b/isbn/9788535910663-M.jpg?default=false',
+    ],
+  );
+  const { searchParams } = requests[0];
+  assert.equal(searchParams.get('q'), 'intitle:"dom  casmurro " inauthor:"machado"');
+  assert.equal(searchParams.get('langRestrict'), 'pt');
+});
+
+test('livros: usa a Open Library se o Google falhar, vier vazio ou não tiver chave', async () => {
+  const google = 'www.googleapis.com/books';
+  for (const answer of [{ status: 429 }, new Error('sem rede'), { body: { totalItems: 0 } }]) {
+    reply({ [google]: answer, 'openlibrary.org': { body: OPEN_LIBRARY } });
+    const { status, body } = await call(getBooks, 'q=principe');
+    assert.deepEqual([status, body.source, body.hasMore], [200, 'open_library', true]);
+  }
+  delete process.env['GOOGLE_BOOKS_API_KEY'];
+  requests = [];
+  const { body } = await call(getBooks, 'q=principe:(x)&lang=pt');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get('q'), 'principe x language:por');
+  assert.deepEqual(body.results[0], {
+    type: 'book',
+    source: 'open_library',
+    externalId: 'OL1W',
+    title: 'O pequeno príncipe',
+    originalTitle: 'The Little Prince',
+    creators: ['Antoine de Saint-Exupéry'],
+    year: 1943,
+    coverUrl: 'https://covers.openlibrary.org/b/id/2-M.jpg',
+    genres: [],
+  });
+  assert.equal(body.results[1].coverUrl, null);
+});
+
+test('livros: a segunda página continua na mesma fonte', async () => {
+  reply({
+    'www.googleapis.com/books': { status: 500 },
+    'openlibrary.org': { body: OPEN_LIBRARY },
+  });
+  const pinned = await call(getBooks, 'q=a&page=2&source=open_library');
+  assert.equal(pinned.body.source, 'open_library');
+  assert.equal(requests[0].searchParams.get('offset'), '20');
+  const google = await call(getBooks, 'q=a&page=2&source=google_books');
+  assert.deepEqual([google.status, google.body.error], [502, 'upstream']);
+});
+
+test('recusa parâmetros inválidos sem consultar ninguém', async () => {
+  reply({});
+  const cases: [typeof getBooks, string, string][] = [
+    [getFilms, 'q=+', 'empty'],
+    [getBooks, 'lang=pt', 'empty'],
+    [getFilms, `q=${'a'.repeat(101)}`, 'too-long'],
+    [getFilms, 'q=a&year=99', 'invalid-year'],
+    [getFilms, 'q=a&page=0', 'invalid-param'],
+    [getFilms, 'q=a&lang=x', 'invalid-param'],
+    [getBooks, 'isbn=123', 'invalid-isbn'],
+  ];
+  for (const [get, query, code] of cases) {
+    const { status, body } = await call(get, query);
+    assert.deepEqual([status, body.error], [400, code], query);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('não registra a chave quando a API externa falha', async () => {
+  const log = mock.method(console, 'error', () => undefined);
+  reply({ 'www.googleapis.com': { status: 403 }, 'openlibrary.org': { status: 500 } });
+  const { status } = await call(getBooks, 'q=a');
+  assert.equal(status, 502);
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map((entry) => entry.arguments)), /secret/);
+});
+
+test('destaques: filmes da semana com diretor, só os primeiros', async () => {
+  reply({
+    'api.themoviedb.org/3/trending/movie/week': {
+      body: { page: 1, total_pages: 9, results: Array.from({ length: 20 }, (_, id) => ({ id })) },
+    },
+    'api.themoviedb.org/3/movie/': { body: { id: 1, title: 'Filme', release_date: '2026-11-01' } },
+  });
+  const { status, body } = await call(getFeaturedFilms, '');
+  assert.deepEqual([status, body.results.length, body.hasMore], [200, 14, false]);
+  assert.equal(requests[0].searchParams.get('language'), 'pt-BR');
+});
+
+test('destaques: clássicos só pelo Google, com título e ano da lista', async () => {
+  mock.method(globalThis, 'fetch', async (url: URL) => {
+    requests.push(url);
+    if (url.searchParams.get('q')?.includes('Dom Casmurro')) {
+      return Response.json({
+        items: [
+          { id: 'sem-capa', volumeInfo: { title: 'Dom Casmurro', publishedDate: '2019' } },
+          {
+            id: 'dc',
+            volumeInfo: {
+              title: 'Dom Casmurro',
+              subtitle: 'Edição de bolso',
+              publishedDate: '2016',
+              imageLinks: { thumbnail: 'http://books.google.com/c?id=dc' },
+            },
+          },
+        ],
+      });
+    }
+    return url.searchParams.get('q')?.includes('Iracema')
+      ? Response.json({}, { status: 500 })
+      : Response.json({ totalItems: 0 });
+  });
+  const { body } = await call(getFeaturedBooks, '');
+  assert.equal(requests.length, CLASSICS.length);
+  assert.ok(requests.every((url) => url.host === 'www.googleapis.com'));
+  assert.deepEqual(body.results, [
+    {
+      type: 'book',
+      source: 'google_books',
+      externalId: 'dc',
+      title: 'Dom Casmurro',
+      originalTitle: null,
+      creators: ['Machado de Assis'],
+      year: 1899,
+      coverUrl: 'https://books.google.com/c?id=dc',
+      genres: [],
+    },
+  ]);
+});
+
+test('destaques: clássicos sem chave do Google avisam e não consultam nada', async () => {
+  reply({});
+  delete process.env['GOOGLE_BOOKS_API_KEY'];
+  const { status, body } = await call(getFeaturedBooks, '');
+  assert.deepEqual([status, body.error, requests.length], [503, 'missing-key', 0]);
+});

@@ -136,6 +136,13 @@ footer {
   font-size: 0.875rem;
 }
 
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
 @media (max-width: 719px) {
   .bar {
     height: 62px;

@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "node scripts/dev.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
+    "test:api": "tsc -p api --noEmit && node --import=./scripts/ts-imports.mjs --test \"tests/api/*.test.ts\"",
     "test:db": "node --test \"supabase/tests/*.test.mjs\"",
     "db:push": "supabase db push --remote"
   },
@@ -37,6 +38,7 @@
     "@angular/compiler-cli": "^22.3.0",
     "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
     "@types/three": "0.187.0",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",

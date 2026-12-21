@@ -61,6 +61,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Filmes (TMDB): texto, ano de lançamento, idioma dos resultados (padrão `pt-BR`), paginação.
 - Livros (Google Books): texto, filtro por título (`intitle:`), autor (`inauthor:`), ISBN (`isbn:`), idioma (`langRestrict`), paginação. Se o Google Books falhar ou não retornar nada, consultar a Open Library.
 - Resultado mostra capa, título, ano e autor/diretor. Sem capa → imagem padrão `public/assets/capa-padrao.svg`.
+- Antes de buscar, a aba mostra uma faixa (DEC-028): em Filmes, os 14 mais vistos da semana no TMDB; em Livros, 14 clássicos da literatura brasileira de uma lista fixa (`api/_lib/classics.ts`), procurados só no Google Books.
 - Indicar quando o item já está no acervo do usuário.
 
 ### 3.3 Acervo
@@ -294,11 +295,16 @@ Ficam em `/api`, rodam no servidor da Vercel e leem as chaves de variáveis de a
 
 | Rota | Função | API externa |
 |---|---|---|
-| `GET /api/search/films?q=&year=&page=&lang=` | busca filmes | TMDB `/3/search/movie` |
-| `GET /api/films/:id` | detalhes (diretor, gêneros) | TMDB `/3/movie/{id}?append_to_response=credits` |
-| `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
+| `GET /api/search/films?q=&year=&page=&lang=` | busca filmes, já com diretor e gêneros | TMDB `/3/search/movie` e `/3/movie/{id}?append_to_response=credits` |
+| `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=&source=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
+| `GET /api/featured/films` | 14 filmes mais vistos da semana, com diretor | TMDB `/3/trending/movie/week` |
+| `GET /api/featured/books` | clássicos brasileiros da lista fixa | só Google Books, um pedido por livro |
 
-Regras:
+Regras (DEC-027):
+- A resposta é `{ source, page, hasMore, results }`; o erro é `{ error: código }`. Os tipos ficam em `src/app/shared/models/search-result.ts`, usado pelos dois lados.
+- Da segunda página em diante, a tela manda `source`, para a lista continuar na mesma API.
+- Livro sem capa no Google Books tenta a capa da Open Library pelo ISBN.
+- Os imports dentro de `/api` terminam em `.js`, e os testes ficam em `tests/api/`: todo arquivo em `/api` fora de `_lib` vira uma função na Vercel.
 - Respostas **normalizadas** para um formato único (`SearchResult`): `{ type, source, externalId, title, originalTitle, creators, year, coverUrl, genres }`.
 - Capas: TMDB `https://image.tmdb.org/t/p/w342{poster_path}`; Google Books `imageLinks.thumbnail` trocando `http:` por `https:`; Open Library `https://covers.openlibrary.org/b/id/{cover_i}-M.jpg`. Sem capa → `coverUrl: null`.
 - Validar parâmetros, limitar `q` (ex.: 100 caracteres), responder erros em JSON com status correto.
@@ -315,6 +321,8 @@ Regras:
 | `TMDB_API_TOKEN` (token de leitura v4 / Bearer) | Vercel (Functions) | **Não** |
 | `GOOGLE_BOOKS_API_KEY` | Vercel (Functions) | **Não** |
 
+No computador, as chaves do TMDB e do Google Books ficam no `.env.local` (modelo em `.env.example`).
+
 Nunca usar a `service_role`/secret key no front nem commitá-la. `.env*` no `.gitignore`.
 
 ## 7. Estrutura de pastas
@@ -326,12 +334,16 @@ acervobox/
 ├── README.md
 ├── vercel.json
 ├── api/                          # Vercel Functions
-│   ├── _lib/                     # normalização, validação, http helpers
-│   ├── search/
+│   ├── _lib/                     # http, tmdb, google-books, open-library
+│   ├── featured/                 # faixas antes da busca
 │   │   ├── films.ts
 │   │   └── books.ts
-│   └── films/
-│       └── [id].ts
+│   └── search/
+│       ├── films.ts
+│       └── books.ts
+├── scripts/                      # npm start: sobe /api e Angular juntos
+├── tests/
+│   └── api/                      # testes das funções (npm run test:api)
 ├── supabase/
 │   ├── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
 │   └── tests/                    # schema.test.mjs (npm run test:db)
@@ -439,14 +451,16 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 
 ### Etapa 6 — Busca
 - [ ] Criar as chaves do TMDB e do Google Books e configurá-las na Vercel
-- [ ] `api/_lib`: normalização para `SearchResult`, validação, erros
-- [ ] `api/search/films.ts` (TMDB)
-- [ ] `api/films/[id].ts` (diretor e gêneros)
-- [ ] `api/search/books.ts` (Google Books + fallback Open Library)
-- [ ] Forma de rodar `/api` junto com o Angular no ambiente local
-- [ ] `SearchApiService` no Angular
-- [ ] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
-- [ ] Logo do TMDB no rodapé, junto do texto de atribuição
+- [x] `api/_lib`: normalização para `SearchResult`, validação, erros
+- [x] `api/search/films.ts` (TMDB, já com diretor e gêneros)
+- [x] `api/search/books.ts` (Google Books + fallback Open Library)
+- [x] `npm start` roda `/api` junto com o Angular no ambiente local
+- [x] `SearchApiService` no Angular
+- [x] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
+- [x] Logo do TMDB no rodapé, junto do texto de atribuição
+- [x] Faixas antes da busca: filmes da semana e clássicos brasileiros (DEC-028)
+- [x] Conferir filmes e Google Books com as chaves reais no computador
+- [ ] Conferir as funções na Vercel
 - [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
 
 ### Etapa 7 — Acervo
@@ -514,6 +528,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 
 ### Qualidade
 - Testes unitários com o runner padrão do Angular CLI para utilitários e serviços (CSV, normalização, validação de nota).
+- Mudança em `/api` exige teste em `tests/api/` (`npm run test:api`).
 - `ng lint` e build sem erros antes de cada commit.
 - Acessibilidade: labels em todos os campos, foco visível, contraste adequado, `alt` nas capas.
 

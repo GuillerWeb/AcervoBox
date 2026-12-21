@@ -276,3 +276,23 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Comportamento conhecido pelas pessoas, sem servidor próprio. O cliente do Supabase é necessário já na primeira tela.
 - **Alternativas rejeitadas:** Cookie `HttpOnly`, que exigiria um servidor; sair de todos os aparelhos de uma vez.
 - **Consequências:** As guardas são conveniência da tela; quem protege os dados é o RLS. Cada aba sem "Manter conectado" tem a própria sessão. O pacote inicial tem cerca de 126 kB transferidos.
+
+### DEC-027 — Busca: funções próprias, fontes e ambiente local
+
+- **Data:** 2026-12-20
+- **Status:** Aceita
+- **Contexto:** O TMDB e o Google Books exigem chave, que não pode ir para o navegador. A busca do TMDB não traz o diretor, e a Open Library funciona sem chave.
+- **Decisão:** Duas funções em `/api/search`, com resposta em formato único. A de filmes completa diretor e gêneros no servidor; a rota `/api/films/:id` deixa de existir. A de livros usa o Google Books e passa para a Open Library se ele falhar, vier vazio ou estiver sem chave. A busca fica na URL da tela. No computador, `npm start` sobe um servidor simples de `/api` junto com o Angular e lê as chaves do `.env.local`. Nova dependência de desenvolvimento: `@types/node`.
+- **Motivos:** Uma chamada do navegador por busca, com cache de um dia na Vercel. O Node 24 roda TypeScript direto, sem ferramenta extra.
+- **Alternativas rejeitadas:** `vercel dev`, que exige login e projeto vinculado; pedir os detalhes de cada filme pelo navegador, com até 20 chamadas por busca; exigir login em `/api`, que impediria o cache compartilhado.
+- **Consequências:** Cada busca nova de filmes faz até 21 chamadas ao TMDB. As rotas são públicas: alguém de fora pode gastar a cota, mas não vê as chaves. Livros da Open Library vêm sem gênero, porque os assuntos dela são livres demais.
+
+### DEC-028 — Faixas na tela de busca antes de buscar
+
+- **Data:** 2026-12-21
+- **Status:** Aceita
+- **Contexto:** Com o campo vazio, a tela de busca não mostrava nada. O Google Books não tem lista de mais procurados, e a da Open Library é quase toda em inglês.
+- **Decisão:** Cada aba mostra uma faixa. Em Filmes, os 14 filmes mais vistos da semana no TMDB, com diretor. Em Livros, 14 clássicos da literatura brasileira de uma lista fixa em `api/_lib/classics.ts`, procurados só no Google Books, sem recorrer à Open Library. A capa e o código vêm do Google; título, autor e ano da primeira edição vêm da lista. Livro não achado fica de fora. Rotas novas: `/api/featured/films` e `/api/featured/books`, com cache de um dia como a busca. Sem a chave do Google Books, a faixa de livros mostra um aviso.
+- **Motivos:** Dá o que olhar antes da primeira busca e combina com o público do grupo. Guardar só o código do Google mantém um formato único para a etapa 7.
+- **Alternativas rejeitadas:** Lista de mais procurados da Open Library, com livros quase todos em inglês; capas da Open Library para os clássicos sem capa no Google, porque a escolha foi usar só o Google Books.
+- **Consequências:** Cada carga da faixa faz até 15 chamadas ao TMDB e 14 ao Google Books, uma vez por dia na Vercel; no computador, toda vez. A lista do TMDB pode trazer itens que não são filmes comuns, como a gravação de uma pré-estreia. Na etapa 7, as capas das faixas passam a ser clicáveis como os resultados, e pode entrar a faixa "Adicionados recentemente pelos amigos".

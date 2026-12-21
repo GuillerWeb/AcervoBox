@@ -10,16 +10,20 @@ Precisa do Node.js 24.
 
 ```bash
 npm install
+cp .env.example .env.local
 npm start
 ```
 
+Preencha o `.env.local` com as chaves do TMDB e do Google Books. Sem elas, só a busca de livros funciona, pela Open Library.
+
 Abra `http://localhost:4200`.
 
-| Comando           | O que faz                       |
-| ----------------- | ------------------------------- |
-| `npm start`       | Servidor de desenvolvimento     |
-| `npm run lint`    | Verifica o código               |
-| `npm test`        | Testes unitários                |
-| `npm run test:db` | Testa as migrações em memória   |
-| `npm run db:push` | Aplica as migrações no Supabase |
-| `npm run build`   | Build de produção em `dist/`    |
+| Comando            | O que faz                       |
+| ------------------ | ------------------------------- |
+| `npm start`        | Site e `/api` no computador     |
+| `npm run lint`     | Verifica o código               |
+| `npm test`         | Testes unitários                |
+| `npm run test:api` | Testa as funções de `/api`      |
+| `npm run test:db`  | Testa as migrações em memória   |
+| `npm run db:push`  | Aplica as migrações no Supabase |
+| `npm run build`    | Build de produção em `dist/`    |
