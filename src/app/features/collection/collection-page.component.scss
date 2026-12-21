@@ -1,6 +1,28 @@
 header {
   padding-block: 48px 36px;
 
+  .unfriend {
+    margin-top: 14px;
+  }
+
+  .error {
+    color: var(--wine);
+  }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--ink-soft);
+
+    &::before {
+      content: '‹ ';
+    }
+
+    &:hover {
+      color: var(--wine);
+    }
+  }
+
   p {
     margin-top: 10px;
     color: var(--ink-soft);

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
@@ -13,6 +15,15 @@ import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /** O acervo de um amigo fica "dentro" de Amigos no menu. */
+  protected readonly onFriendPage = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url.startsWith('/u/')),
+    ),
+    { initialValue: this.router.url.startsWith('/u/') },
+  );
 
   protected readonly links = [
     {

@@ -44,6 +44,14 @@ export const routes: Routes = [
           import('./features/search/search-page.component').then((m) => m.SearchPageComponent),
       },
       {
+        path: 'u/:username',
+        title: (route) => `Acervo de ${route.paramMap.get('username')} | AcervoBox`,
+        loadComponent: () =>
+          import('./features/collection/collection-page.component').then(
+            (m) => m.CollectionPageComponent,
+          ),
+      },
+      {
         path: 'amigos',
         title: 'Amigos | AcervoBox',
         loadComponent: () =>

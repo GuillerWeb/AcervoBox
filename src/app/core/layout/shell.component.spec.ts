@@ -15,6 +15,9 @@ describe('ShellComponent', () => {
         ...appConfig.providers,
         provideFakeSupabase({
           profiles: { body: [{ id: ANA.id, username: 'ana' }] },
+          user_stats: { body: [] },
+          friendships: { body: [] },
+          collection_entries: { body: [] },
           logout: { body: {} },
         }).provider,
       ],

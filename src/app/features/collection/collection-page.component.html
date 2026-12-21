@@ -8,21 +8,64 @@
 
 <div class="page">
   <header>
-    <h1>Meu acervo</h1>
+    @if (!own()) {
+      <a class="back" routerLink="/amigos">Amigos</a>
+    }
+    <h1>{{ heading() }}</h1>
     @if (entries().length) {
       <p>{{ summary() }}.</p>
+    }
+    @if (isFriend()) {
+      <app-confirm-button
+        class="unfriend"
+        label="Desfazer amizade"
+        [question]="'Desfazer a amizade com ' + username() + '?'"
+        confirmLabel="Desfazer"
+        busyLabel="Desfazendo…"
+        [quiet]="true"
+        [busy]="friendBusy()"
+        (confirmed)="toggleFriend()"
+      />
+    }
+    @if (friendFailed()) {
+      <p class="error" role="alert">Não deu para salvar a amizade. Tente de novo.</p>
     }
   </header>
 
   <p class="sr-only" role="status">{{ announcement() }}</p>
 
-  @if (failed()) {
+  @if (stranger(); as person) {
+    <div class="state empty">
+      <p>
+        Você e {{ person.username }} ainda não são amigos. Depois de adicionar, os dois veem o
+        acervo um do outro.
+      </p>
+      <app-confirm-button
+        label="Adicionar aos amigos"
+        [question]="'Adicionar ' + person.username + ' aos seus amigos?'"
+        confirmLabel="Confirmar"
+        busyLabel="Adicionando…"
+        [busy]="friendBusy()"
+        (confirmed)="toggleFriend()"
+      />
+    </div>
+  } @else if (notFound()) {
+    <div class="state empty">
+      <p>Ninguém usa o nome {{ username() }} no AcervoBox.</p>
+      <a routerLink="/amigos">Ver a lista de amigos</a>
+    </div>
+  } @else if (failed()) {
     <div class="state">
-      <p>Não deu para abrir o seu acervo. Confira sua conexão.</p>
+      <p>Não deu para abrir {{ own() ? 'o seu acervo' : 'este acervo' }}. Confira sua conexão.</p>
       <button type="button" (click)="retry()">Tentar de novo</button>
     </div>
   } @else if (isLoading() && !entries().length) {
-    <p class="state">Abrindo seu acervo…</p>
+    <p class="state">Abrindo {{ own() ? 'seu acervo' : 'o acervo' }}…</p>
+  } @else if (!entries().length && !own()) {
+    <div class="state empty">
+      <p>{{ username() }} ainda não guardou nenhum livro nem filme.</p>
+      <a routerLink="/amigos">Ver outros amigos</a>
+    </div>
   } @else if (!entries().length) {
     <div class="state empty">
       <p>Seu acervo está vazio. Comece por um livro que você leu ou um filme que você viu.</p>
@@ -32,7 +75,7 @@
     <div class="columns">
       <div class="card" #card>
         @if (selected(); as entry) {
-          <app-entry-card [entry]="entry" [editable]="true" (edit)="edit(entry)" />
+          <app-entry-card [entry]="entry" [editable]="own()" (edit)="edit(entry)" />
         }
       </div>
 

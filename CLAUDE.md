@@ -74,9 +74,11 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - A situação muda de nome conforme o tipo: "Quero ler" ou "Quero ver", "Lendo" ou "Vendo", "Lido" ou "Visto", "Abandonado".
 
 ### 3.4 Amigos
-- Lista de usuários cadastrados.
-- Página pública (para usuários logados) do acervo de cada pessoa: `/u/:username`.
-- Ninguém edita o acervo de outra pessoa (garantido por RLS, não só pela UI).
+- Em `/amigos`, busca por nome de usuário ("Adicionar amigo") e a lista "Seus amigos". Quem entrou não aparece em nenhuma das duas.
+- Adicionar pede dois cliques ("Adicionar" e "Confirmar") e vale na hora para os dois, sem aprovação da outra pessoa (DEC-032). Qualquer um dos dois pode desfazer.
+- Só o dono e os amigos leem o acervo e as estatísticas (garantido por RLS). Ninguém edita o acervo de outra pessoa.
+- Cada amigo aparece com quantos livros e filmes tem e uma prateleira com os 6 últimos itens (DEC-031).
+- `/u/:username` usa a mesma tela de "Meu acervo" (estante, ficha e índice), sem o botão "Editar". De quem não é amigo, mostra só o convite para adicionar. Com o próprio nome, vira o acervo editável.
 
 ### 3.5 Estatísticas (por usuário)
 - Total de itens, total de livros, total de filmes.
@@ -175,7 +177,7 @@ create index collection_entries_item_id_idx on public.collection_entries (item_i
 Trigger simples para manter `updated_at` em `before update`.
 
 ### 4.4 Políticas RLS
-Regra geral: **todo usuário logado lê tudo; cada um só escreve o que é seu.** Visitante anônimo não lê nada.
+Regra geral: **todo usuário logado lê perfis e catálogo; o acervo, só o dono e os amigos (DEC-032); cada um só escreve o que é seu.** Visitante anônimo não lê nada.
 
 Além do RLS, cada migração zera os privilégios de `anon` e `authenticated` e libera só o necessário (`revoke all` + `grant`). Em `profiles`, só a coluna `username` pode ser alterada (DEC-023).
 
@@ -200,8 +202,13 @@ create policy "items: logados inserem"   on public.items
 -- sem update/delete pela API.
 
 -- collection_entries
-create policy "entries: logados leem"    on public.collection_entries
-  for select to authenticated using (true);
+-- 0003 criou "entries: logados leem"; a 0006 trocou por esta (DEC-032).
+create policy "entries: dono e amigos leem" on public.collection_entries
+  for select to authenticated
+  using ((select auth.uid()) = user_id or exists (
+    select 1 from public.friendships f
+    where (f.user_id = (select auth.uid()) and f.friend_id = collection_entries.user_id)
+       or (f.friend_id = (select auth.uid()) and f.user_id = collection_entries.user_id)));
 create policy "entries: dono insere"     on public.collection_entries
   for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "entries: dono atualiza"   on public.collection_entries
@@ -210,6 +217,22 @@ create policy "entries: dono atualiza"   on public.collection_entries
 create policy "entries: dono remove"     on public.collection_entries
   for delete to authenticated using ((select auth.uid()) = user_id);
 ```
+
+### 4.4.1 `friendships` (DEC-032)
+
+```sql
+create table public.friendships (
+  user_id     uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  friend_id   uuid not null references public.profiles(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (user_id, friend_id),
+  check (user_id <> friend_id)
+);
+-- o mesmo par não entra duas vezes, nem invertido
+create unique index on public.friendships (least(user_id, friend_id), greatest(user_id, friend_id));
+```
+
+Políticas: os dois lados leem (`auth.uid() in (user_id, friend_id)`), só se cria em nome próprio (`auth.uid() = user_id`), qualquer um dos dois desfaz. Sem `update`.
 
 ### 4.5 Funções de nome de usuário
 
@@ -366,10 +389,11 @@ acervobox/
 │       │   ├── supabase/         # supabase.ts (client), session-storage.ts, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
-│       │   ├── collection/       # collection.service.ts (acervo de quem entrou)
+│       │   ├── collection/       # collection.service.ts (acervo de quem entrou e leitura dos outros)
+│       │   ├── users/            # users.service.ts (busca por nome, amizades, totais e últimos itens)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
-│       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle
+│       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle, confirm-button
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
@@ -478,8 +502,11 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Conferir no Supabase real: adicionar, editar e remover com uma conta de verdade
 
 ### Etapa 8 — Amigos
-- [ ] Tela `/amigos` com lista de perfis
-- [ ] Tela `/u/:username` com acervo (somente leitura quando não é o dono)
+- [x] Tela `/amigos` com busca por nome e lista só dos amigos
+- [x] Tabela `friendships` e acervo lido só pelo dono e pelos amigos (DEC-032)
+- [x] Tela `/u/:username` com acervo (somente leitura quando não é o dono; fechado para quem não é amigo)
+- [ ] Aplicar a migração 0006 (`npm run db:push`) e gerar de novo o `database.types.ts`
+- [ ] Conferir no Supabase real com duas contas
 
 ### Etapa 9 — Estatísticas
 - [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`

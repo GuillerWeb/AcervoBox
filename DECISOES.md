@@ -80,7 +80,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-007 — Logados leem tudo; cada um escreve só o seu
 
 - **Data:** 2026-12-18
-- **Status:** Aceita
+- **Status:** Substituída em parte por DEC-032 (o acervo passou a ser lido só pelo dono e pelos amigos)
 - **Contexto:** Os amigos veem o acervo uns dos outros, mas não podem editá-lo.
 - **Decisão:** RLS em todas as tabelas, com leitura para `authenticated` e escrita só do dono.
 - **Motivos:** A regra vale no banco, não só na interface.
@@ -324,3 +324,33 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** É a informação que as APIs oferecem, sem custo extra. Traduzir no servidor deixa o banco já em português.
 - **Alternativas rejeitadas:** Mostrar a categoria em inglês; usar os assuntos da Open Library, livres demais; inventar gêneros mais finos ("Romance", "Realismo") que nenhuma API fornece.
 - **Consequências:** A maioria dos romances aparece só como "Ficção". Itens gravados antes desta mudança mantêm a categoria em inglês, porque o RLS não deixa atualizar `items`; se houver algum, uma migração pode traduzi-los.
+
+### DEC-031 — Amigos: lista com prateleira e acervo alheio na mesma tela
+
+- **Data:** 2026-12-21
+- **Status:** Substituída em parte por DEC-032 (a lista mostra só os amigos, sem quem entrou)
+- **Contexto:** A etapa 8 pede a lista de usuários e a página `/u/:username`, só para ler quando a pessoa não é a dona.
+- **Decisão:**
+  - `/amigos` mostra cada pessoa numa linha: nome, "3 livros e 2 filmes no acervo.", "Desde novembro de 2026" e uma prateleira pequena com as lombadas dos 6 últimos itens, nas cores de `bindingFor`. Quem entrou vem primeiro, marcado "(você)", e o link leva a `/acervo`.
+  - `UsersService.list()` faz três consultas em paralelo: `profiles`, a view `user_stats` e os 400 itens mais recentes de `collection_entries` (para as prateleiras).
+  - `/u/:username` reaproveita `CollectionPageComponent`, que recebe `username` pela rota (`withComponentInputBinding`). Sem o nome, ou com o próprio, a tela é o acervo editável; com outro nome, lê o acervo por `CollectionService.entriesOf` e esconde o botão "Editar". Nome inexistente mostra "Ninguém usa o nome … no AcervoBox.".
+  - No menu, "Amigos" fica marcado também em `/u/…`.
+- **Motivos:** Uma só tela de acervo mantém estante, filtros e ficha iguais para todos. A prateleira mostra de relance o que cada um anda guardando, sem números grandes nem cartões.
+- **Alternativas rejeitadas:** Uma tela própria para o perfil alheio (duplicaria filtros e ficha); contar os itens no navegador baixando o acervo inteiro de todos; mostrar o e-mail na lista.
+- **Consequências:** Com mais de 400 itens somados, as prateleiras de quem guardou há mais tempo podem sair vazias; os totais continuam certos, porque vêm de `user_stats`. Ninguém edita o acervo alheio pela UI, e o RLS (DEC-023) continua sendo a garantia. As estatísticas da etapa 9 entram nessa mesma página.
+
+### DEC-032 — Amizade confirmada por quem adiciona, e acervo só para amigos
+
+- **Data:** 2026-12-21
+- **Status:** Aceita
+- **Contexto:** O dono do projeto pediu que a lista de amigos mostre só quem foi adicionado, que a pessoa seja encontrada pelo nome de usuário e que o acervo só fique visível depois da amizade. O próprio nome não faz sentido na lista.
+- **Decisão:**
+  - Tabela `friendships (user_id, friend_id)`, migração `0006_friendships.sql`. Quem adiciona confirma sozinho (dois cliques: "Adicionar" e "Confirmar"), sem aprovação da outra pessoa. Uma linha vale para os dois lados; um índice único em `least/greatest` impede o par repetido ou invertido.
+  - RLS de `friendships`: cada um lê e desfaz as amizades de que faz parte; só cria em nome próprio; ninguém atualiza.
+  - A leitura de `collection_entries` passa de "todos os logados" para "o dono e os amigos". As views de estatística seguem a mesma regra porque usam `security_invoker`. `profiles` e `items` continuam lidos por todos os logados, para a busca por nome funcionar.
+  - `/amigos`: formulário "Adicionar amigo" que procura por parte do nome (`ilike`, com `_` tratado como caractere), sem mostrar quem entrou, e a lista "Seus amigos", também sem quem entrou.
+  - `/u/:username` de quem não é amigo mostra "Você e … ainda não são amigos." com o botão "Adicionar aos amigos". No acervo de um amigo há "Desfazer amizade", também com confirmação.
+  - Botão de dois cliques reutilizável: `ConfirmButtonComponent`.
+- **Motivos:** A privacidade fica no banco, não só na tela. Confirmar sozinho é o mais simples para um grupo pequeno, que já se conhece.
+- **Alternativas rejeitadas:** Pedido que a outra pessoa precisa aceitar (escolha do dono do projeto); seguir sem reciprocidade; esconder também os nomes de usuário, o que impediria a busca.
+- **Consequências:** Qualquer pessoa logada pode adicionar outra e passar a ver o acervo dela sem aprovação; a outra pode desfazer a amizade a qualquer momento. Os nomes de usuário continuam visíveis para todos os logados. É preciso rodar `npm run db:push` e gerar de novo o `database.types.ts` (a tabela já foi escrita nele no mesmo formato do gerador).

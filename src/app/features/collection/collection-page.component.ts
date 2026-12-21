@@ -5,11 +5,16 @@ import {
   ElementRef,
   computed,
   inject,
+  input,
+  resource,
   signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { CollectionService } from '../../core/collection/collection.service';
+import { UsersService } from '../../core/users/users.service';
+import { ConfirmButtonComponent } from '../../shared/components/confirm-button/confirm-button.component';
 import { RatingStarsComponent } from '../../shared/components/rating-stars/rating-stars.component';
 import { CollectionEntry, EntryStatus } from '../../shared/models/collection-entry';
 import { bindingFor } from '../../shared/utils/binding';
@@ -37,6 +42,7 @@ const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandona
 @Component({
   selector: 'app-collection-page',
   imports: [
+    ConfirmButtonComponent,
     DatePipe,
     EntryCardComponent,
     EntryDialogComponent,
@@ -49,13 +55,61 @@ const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandona
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CollectionPageComponent {
+  /** Vem de `/u/:username`. Sem ele, a tela mostra o acervo de quem entrou. */
+  readonly username = input<string>();
+
+  private readonly auth = inject(AuthService);
   private readonly collection = inject(CollectionService);
+  private readonly users = inject(UsersService);
   private readonly card = viewChild<ElementRef<HTMLElement>>('card');
   private readonly chosenId = signal<string | null>(null);
 
-  protected readonly entries = this.collection.entries;
-  protected readonly isLoading = this.collection.isLoading;
-  protected readonly failed = this.collection.failed;
+  /** O acervo é de quem entrou: só então dá para editar. */
+  protected readonly own = computed(() => {
+    const username = this.username()?.toLowerCase();
+    return !username || username === this.auth.profile()?.username;
+  });
+
+  /** Acervo de outra pessoa, só para ler. */
+  private readonly other = resource({
+    params: () => (this.own() ? undefined : this.username()),
+    loader: async ({ params }) => {
+      const profile = await this.users.byUsername(params);
+      // Sem amizade o RLS devolveria uma lista vazia; nem vale a consulta.
+      const entries = profile?.isFriend ? await this.collection.entriesOf(profile.id) : [];
+      return { profile, entries };
+    },
+  });
+
+  protected readonly entries = computed(() => {
+    if (this.own()) return this.collection.entries();
+    return this.other.hasValue() ? this.other.value().entries : [];
+  });
+  protected readonly isLoading = computed(() =>
+    this.own() ? this.collection.isLoading() : this.other.isLoading(),
+  );
+  protected readonly failed = computed(() =>
+    this.own() ? this.collection.failed() : this.other.error() !== undefined,
+  );
+  protected readonly notFound = computed(
+    () => !this.own() && this.other.hasValue() && this.other.value().profile === null,
+  );
+  /** A pessoa existe, mas ainda não é amiga: o acervo fica fechado. */
+  protected readonly stranger = computed(() => {
+    if (this.own() || !this.other.hasValue()) return null;
+    const { profile } = this.other.value();
+    return profile && !profile.isFriend ? profile : null;
+  });
+  protected readonly isFriend = computed(
+    () => !this.own() && this.other.hasValue() && !!this.other.value().profile?.isFriend,
+  );
+  protected readonly friendBusy = signal(false);
+  protected readonly friendFailed = signal(false);
+
+  protected readonly heading = computed(() => {
+    if (this.own()) return 'Meu acervo';
+    return this.notFound() ? 'Nome não encontrado' : `Acervo de ${this.username()}`;
+  });
 
   protected readonly filters = signal<EntryFilters>(NO_FILTERS);
   protected readonly sort = signal<SortKey>('finished');
@@ -166,8 +220,32 @@ export class CollectionPageComponent {
     this.sort.set(this.selectValue(event) as SortKey);
   }
 
+  /** Adiciona (quando ainda não é amizade) ou desfaz a amizade com a pessoa da página. */
+  protected async toggleFriend(): Promise<void> {
+    const profile = this.other.hasValue() ? this.other.value().profile : null;
+    if (!profile) return;
+    this.friendBusy.set(true);
+    this.friendFailed.set(false);
+    const ok = profile.isFriend
+      ? await this.users.remove(profile.id)
+      : await this.users.add(profile.id);
+    this.friendBusy.set(false);
+    if (!ok) {
+      this.friendFailed.set(true);
+      return;
+    }
+    this.announcement.set(
+      profile.isFriend
+        ? `Você e ${profile.username} não são mais amigos.`
+        : `${profile.username} entrou na sua lista de amigos.`,
+    );
+    this.chosenId.set(null);
+    this.other.reload();
+  }
+
   protected retry(): void {
-    this.collection.reload();
+    if (this.own()) this.collection.reload();
+    else this.other.reload();
   }
 
   protected finishEditing(entry: CollectionEntry, outcome: EntryOutcome): void {

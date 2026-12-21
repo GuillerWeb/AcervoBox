@@ -55,6 +55,12 @@ export class CollectionService {
   /** Entradas por `itemKey`, para a busca marcar o que já está no acervo. */
   readonly byItem = computed(() => new Map(this.entries().map((entry) => [itemKey(entry), entry])));
 
+  /** Acervo de outra pessoa, só para ler. O RLS impede qualquer escrita nele. */
+  async entriesOf(userId: string): Promise<CollectionEntry[]> {
+    const rows = await this.load(userId);
+    return rows.map((row, index) => toEntry(row, index + 1));
+  }
+
   reload(): void {
     this.rows.reload();
   }

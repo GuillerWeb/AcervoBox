@@ -5,7 +5,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { polyfillDialog } from '../../../testing/dialog';
 import { DOM_CASMURRO_ROW } from '../../../testing/entries';
-import { FakeResponse, provideFakeSupabase, storeAnaSession } from '../../../testing/supabase';
+import {
+  FakeRequest,
+  FakeResponse,
+  provideFakeSupabase,
+  storeAnaSession,
+} from '../../../testing/supabase';
 import { CollectionPageComponent } from './collection-page.component';
 
 const FILM_ROW = {
@@ -124,5 +129,98 @@ describe('CollectionPageComponent', () => {
     expect(page.querySelector('#entry-finished-error')?.textContent).toContain('depois de hoje');
     expect(date.getAttribute('aria-invalid')).toBe('true');
     expect(requests.some((r) => r.method === 'PATCH')).toBe(false);
+  });
+
+  describe('acervo de outra pessoa', () => {
+    const profiles = ({ search }: FakeRequest) => {
+      if (search.get('id') === 'eq.id-ana') return [{ id: 'id-ana', username: 'ana' }];
+      if (search.get('username') === 'eq.bia') {
+        return [{ id: 'id-bia', username: 'bia', created_at: '2026-11-20T10:00:00Z' }];
+      }
+      return [];
+    };
+
+    async function openFriend(username: string, entries: unknown[], friends = true) {
+      const pairs = friends ? [{ user_id: 'id-ana', friend_id: 'id-bia' }] : [];
+      const opened = await open({
+        profiles: { body: profiles },
+        'GET friendships': { body: () => pairs },
+        'POST friendships': {
+          status: 201,
+          body: () => {
+            pairs.push({ user_id: 'id-ana', friend_id: 'id-bia' });
+            return null;
+          },
+        },
+        'DELETE friendships': {
+          status: 204,
+          body: () => {
+            pairs.length = 0;
+            return null;
+          },
+        },
+        'GET collection_entries': {
+          body: ({ search }: FakeRequest) => (search.get('user_id') === 'eq.id-bia' ? entries : []),
+        },
+      });
+      opened.fixture.componentRef.setInput('username', username);
+      return opened;
+    }
+
+    it('mostra o acervo só para ler', async () => {
+      const { page, text, requests } = await openFriend('bia', [DOM_CASMURRO_ROW]);
+      await vi.waitFor(() => expect(page.querySelector('app-entry-card')).not.toBeNull());
+      expect(page.querySelector('h1')?.textContent).toBe('Acervo de bia');
+      expect(page.querySelector('.back')?.getAttribute('href')).toBe('/amigos');
+      expect(text()).toContain('Terceira leitura.');
+      expect(page.querySelector('app-entry-card .foot button')).toBeNull();
+      expect(requests.some((r) => r.search.get('user_id') === 'eq.id-bia')).toBe(true);
+    });
+
+    it('fecha o acervo de quem não é amigo e abre depois de adicionar', async () => {
+      const { page, text, fixture, requests } = await openFriend('bia', [DOM_CASMURRO_ROW], false);
+      await vi.waitFor(() => expect(text()).toContain('Você e bia ainda não são amigos.'));
+      expect(requests.some((r) => r.search.get('user_id') === 'eq.id-bia')).toBe(false);
+      expect(page.querySelector('app-shelf')).toBeNull();
+
+      page.querySelector<HTMLButtonElement>('.state app-confirm-button button')!.click();
+      await fixture.whenStable();
+      page.querySelector<HTMLButtonElement>('.state .yes')!.click();
+      await vi.waitFor(() => expect(page.querySelector('app-entry-card')).not.toBeNull());
+      expect(text()).toContain('bia entrou na sua lista de amigos.');
+
+      page.querySelector<HTMLButtonElement>('.unfriend button')!.click();
+      await fixture.whenStable();
+      expect(text()).toContain('Desfazer a amizade com bia?');
+      page.querySelector<HTMLButtonElement>('.unfriend .yes')!.click();
+      await vi.waitFor(() => expect(text()).toContain('Você e bia ainda não são amigos.'));
+      expect(page.querySelector('app-entry-card')).toBeNull();
+    });
+
+    it('avisa quando a pessoa ainda não guardou nada', async () => {
+      const { text } = await openFriend('bia', []);
+      await vi.waitFor(() =>
+        expect(text()).toContain('bia ainda não guardou nenhum livro nem filme.'),
+      );
+      expect(text()).not.toContain('Seu acervo está vazio');
+    });
+
+    it('avisa quando ninguém usa o nome', async () => {
+      const { text } = await openFriend('ninguem', []);
+      await vi.waitFor(() => expect(text()).toContain('Ninguém usa o nome ninguem no AcervoBox.'));
+      expect(text()).toContain('Nome não encontrado');
+    });
+
+    it('o próprio nome abre o acervo editável', async () => {
+      const opened = await open({
+        profiles: { body: profiles },
+        'GET collection_entries': { body: [DOM_CASMURRO_ROW] },
+      });
+      opened.fixture.componentRef.setInput('username', 'ana');
+      await vi.waitFor(() =>
+        expect(opened.page.querySelector('app-entry-card .foot button')).not.toBeNull(),
+      );
+      expect(opened.page.querySelector('h1')?.textContent).toBe('Meu acervo');
+    });
   });
 });

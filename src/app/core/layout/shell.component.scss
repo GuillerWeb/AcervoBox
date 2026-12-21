@@ -73,11 +73,13 @@ nav {
     }
 
     &:hover,
-    &.active {
+    &.active,
+    &.within {
       color: var(--ink);
     }
 
-    &.active::before {
+    &.active::before,
+    &.within::before {
       transform: none;
     }
   }

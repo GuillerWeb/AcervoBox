@@ -1,0 +1,62 @@
+:host {
+  display: inline-flex;
+}
+
+.ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.question {
+  color: var(--ink);
+}
+
+button {
+  padding: 7px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--wine);
+    color: var(--wine);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--wine);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+}
+
+.yes {
+  border-color: var(--wine);
+  background: var(--wine);
+  color: var(--on-wine);
+
+  &:hover:not(:disabled) {
+    color: var(--on-wine);
+    filter: brightness(1.1);
+  }
+}
+
+.quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover:not(:disabled) {
+    color: var(--wine);
+  }
+}

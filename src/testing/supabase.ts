@@ -4,6 +4,9 @@ import { Database } from '../app/core/supabase/database.types';
 import { SessionStorage } from '../app/core/supabase/session-storage';
 import { SESSION_KEY, SUPABASE } from '../app/core/supabase/supabase';
 
+/** Resposta que depende do pedido, por exemplo do filtro `id=eq.…`. */
+export type Reply = (request: FakeRequest) => unknown;
+
 export interface FakeResponse {
   status?: number;
   body: unknown;
@@ -54,7 +57,9 @@ export function provideFakeSupabase(responses: Record<string, FakeResponse>) {
       keys.find((key) => !key.includes(' ') && matches(key));
     if (!key) throw new TypeError('Failed to fetch');
     const { status = 200, body } = responses[key];
-    return new Response(status === 204 ? null : JSON.stringify(body), {
+    const answer =
+      typeof body === 'function' ? (body as Reply)(requests[requests.length - 1]) : body;
+    return new Response(status === 204 ? null : JSON.stringify(answer), {
       status,
       headers: { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' },
     });

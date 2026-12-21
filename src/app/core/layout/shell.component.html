@@ -9,7 +9,12 @@
 
     <nav aria-label="Principal">
       @for (link of links; track link.path) {
-        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [class.within]="link.path === '/amigos' && onFriendPage()"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>
           {{ link.label }}
         </a>

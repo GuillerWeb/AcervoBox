@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const ANA = '00000000-0000-0000-0000-00000000000a';
 const BIA = '00000000-0000-0000-0000-00000000000b';
+const CAIO = '00000000-0000-0000-0000-00000000000d';
 const migrations = new URL('../migrations/', import.meta.url);
 
 // O mínimo do Supabase de que as migrações dependem. Os privilégios padrão são
@@ -38,6 +39,7 @@ async function as(role, userId, sql, params) {
 }
 const ana = (sql, params) => as('authenticated', ANA, sql, params);
 const bia = (sql, params) => as('authenticated', BIA, sql, params);
+const caio = (sql, params) => as('authenticated', CAIO, sql, params);
 const visitor = (sql, params) => as('anon', null, sql, params);
 
 const signUp = (id, email, username) =>
@@ -62,6 +64,7 @@ before(async () => {
   }
   await signUp(ANA, 'ana@exemplo.com', 'Ana_1');
   await signUp(BIA, 'bia@exemplo.com', 'bia');
+  await signUp(CAIO, 'caio@exemplo.com', 'caio');
 
   const insertItem = `insert into public.items (type, source, external_id, title, year)
     values ($1, $2, $3, $4, $5) returning id`;
@@ -99,6 +102,7 @@ describe('visitante', () => {
       'profiles',
       'items',
       'collection_entries',
+      'friendships',
       'user_stats',
       'user_items_per_year',
       'user_rating_distribution',
@@ -117,14 +121,53 @@ describe('visitante', () => {
   });
 });
 
-describe('acervo', () => {
-  test('todos os logados leem o acervo dos outros', async () => {
-    const { rows } = await bia('select id from public.collection_entries where user_id = $1', [
-      ANA,
-    ]);
-    assert.equal(rows.length, 2);
+describe('amizade', () => {
+  const entriesOf = (reader, owner) =>
+    reader('select id from public.collection_entries where user_id = $1', [owner]);
+
+  test('sem amizade, ninguém vê o acervo nem as estatísticas do outro', async () => {
+    assert.equal((await entriesOf(bia, ANA)).rows.length, 0);
+    assert.equal((await entriesOf(ana, BIA)).rows.length, 0);
+    const stats = await bia('select * from public.user_stats where user_id = $1', [ANA]);
+    assert.equal(stats.rows.length, 0);
+    assert.equal((await entriesOf(ana, ANA)).rows.length, 2);
   });
 
+  test('quem adiciona confirma sozinho, e os dois passam a se ver', async () => {
+    await bia('insert into public.friendships (friend_id) values ($1)', [ANA]);
+    assert.equal((await entriesOf(bia, ANA)).rows.length, 2);
+    assert.equal((await entriesOf(ana, BIA)).rows.length, 1);
+    assert.equal((await entriesOf(caio, ANA)).rows.length, 0);
+    const seen = await ana('select user_id from public.friendships');
+    assert.deepEqual(seen.rows, [{ user_id: BIA }]);
+    assert.equal((await caio('select * from public.friendships')).rows.length, 0);
+  });
+
+  test('recusa par repetido, invertido, consigo mesmo ou em nome de outra pessoa', async () => {
+    const add = (who, friend) =>
+      who('insert into public.friendships (friend_id) values ($1)', [friend]);
+    await assert.rejects(add(bia, ANA), UNIQUE);
+    await assert.rejects(add(ana, BIA), UNIQUE);
+    await assert.rejects(add(caio, CAIO), CHECK);
+    await assert.rejects(
+      caio('insert into public.friendships (user_id, friend_id) values ($1, $2)', [ANA, CAIO]),
+      DENIED,
+    );
+    await assert.rejects(caio('update public.friendships set friend_id = $1', [CAIO]), DENIED);
+  });
+
+  test('qualquer um dos dois desfaz, e quem está fora não', async () => {
+    await ana('insert into public.friendships (friend_id) values ($1)', [CAIO]);
+    assert.equal(
+      (await bia('delete from public.friendships where friend_id = $1', [CAIO])).affectedRows,
+      0,
+    );
+    assert.equal((await caio('delete from public.friendships')).affectedRows, 1);
+    assert.equal((await entriesOf(caio, ANA)).rows.length, 0);
+  });
+});
+
+describe('acervo', () => {
   test('ninguém altera, remove nem cria no acervo de outra pessoa', async () => {
     const update = await bia('update public.collection_entries set rating = 0 where user_id = $1', [
       ANA,
