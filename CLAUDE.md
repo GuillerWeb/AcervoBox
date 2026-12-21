@@ -62,13 +62,16 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Livros (Google Books): texto, filtro por título (`intitle:`), autor (`inauthor:`), ISBN (`isbn:`), idioma (`langRestrict`), paginação. Se o Google Books falhar ou não retornar nada, consultar a Open Library.
 - Resultado mostra capa, título, ano e autor/diretor. Sem capa → imagem padrão `public/assets/capa-padrao.svg`.
 - Antes de buscar, a aba mostra uma faixa (DEC-028): em Filmes, os 14 mais vistos da semana no TMDB; em Livros, 14 clássicos da literatura brasileira de uma lista fixa (`api/_lib/classics.ts`), procurados só no Google Books.
-- Indicar quando o item já está no acervo do usuário.
+- Indicar quando o item já está no acervo do usuário: fita marcadora na capa e o botão "No seu acervo", que abre a ficha para editar.
 
 ### 3.3 Acervo
 - Adicionar item com: status (opcional), data de término (opcional), nota 0–5 em passos de 0,5 (opcional), opinião curta (opcional, **máx. 500 caracteres** com contador).
 - Editar e remover entradas.
 - Listagem com filtros (tipo, status, nota mínima, ano de término) e ordenação (data de término, nota, título, data de inclusão).
 - Componente de estrelas com meia estrela, acessível por teclado.
+- Adicionar e editar usam a mesma ficha (`<dialog>`), aberta pela busca ou pelo botão "Editar" da ficha do acervo. Remover pede confirmação na própria ficha (DEC-029).
+- A ficha mostra até três gêneros numa frase ("Ficção científica, drama e ação"). Filmes trazem os gêneros do TMDB; livros, a categoria do Google Books traduzida (DEC-030). Livros da Open Library ficam sem gênero.
+- A situação muda de nome conforme o tipo: "Quero ler" ou "Quero ver", "Lendo" ou "Vendo", "Lido" ou "Visto", "Abandonado".
 
 ### 3.4 Amigos
 - Lista de usuários cadastrados.
@@ -304,6 +307,7 @@ Regras (DEC-027):
 - A resposta é `{ source, page, hasMore, results }`; o erro é `{ error: código }`. Os tipos ficam em `src/app/shared/models/search-result.ts`, usado pelos dois lados.
 - Da segunda página em diante, a tela manda `source`, para a lista continuar na mesma API.
 - Livro sem capa no Google Books tenta a capa da Open Library pelo ISBN.
+- As categorias do Google Books vêm em inglês e são traduzidas em `api/_lib/book-genres.ts`; o que não é categoria da lista (ex.: "England") é descartado (DEC-030).
 - Os imports dentro de `/api` terminam em `.js`, e os testes ficam em `tests/api/`: todo arquivo em `/api` fora de `_lib` vira uma função na Vercel.
 - Respostas **normalizadas** para um formato único (`SearchResult`): `{ type, source, externalId, title, originalTitle, creators, year, coverUrl, genres }`.
 - Capas: TMDB `https://image.tmdb.org/t/p/w342{poster_path}`; Google Books `imageLinks.thumbnail` trocando `http:` por `https:`; Open Library `https://covers.openlibrary.org/b/id/{cover_i}-M.jpg`. Sem capa → `coverUrl: null`.
@@ -321,7 +325,7 @@ Regras (DEC-027):
 | `TMDB_API_TOKEN` (token de leitura v4 / Bearer) | Vercel (Functions) | **Não** |
 | `GOOGLE_BOOKS_API_KEY` | Vercel (Functions) | **Não** |
 
-No computador, as chaves do TMDB e do Google Books ficam no `.env.local` (modelo em `.env.example`).
+No computador, as chaves do TMDB e do Google Books ficam no `.env.local`, com os nomes da tabela acima. Não há arquivo de modelo (DEC-029).
 
 Nunca usar a `service_role`/secret key no front nem commitá-la. `.env*` no `.gitignore`.
 
@@ -353,7 +357,7 @@ acervobox/
 │       └── logo/
 ├── src/
 │   ├── environments/
-│   ├── testing/                  # Supabase com a rede simulada, para os testes
+│   ├── testing/                  # Supabase simulado, acervo de exemplo e <dialog> para o jsdom
 │   └── app/
 │       ├── app.config.ts
 │       ├── app.routes.ts
@@ -362,15 +366,16 @@ acervobox/
 │       │   ├── supabase/         # supabase.ts (client), session-storage.ts, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
+│       │   ├── collection/       # collection.service.ts (acervo de quem entrou)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
-│       │   ├── components/       # star-rating, cover-image, theme-toggle, empty-state
+│       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
 │           ├── auth/             # login, cadastro, layout e biblioteca-3d/
 │           ├── search/           # busca + filtros
-│           ├── collection/       # meu acervo, formulário de entrada
+│           ├── collection/       # meu acervo, estante, ficha e entry-dialog/ (adicionar e editar)
 │           ├── users/            # lista de amigos, perfil /u/:username
 │           └── stats/            # componentes de estatística
 └── .github/
@@ -464,12 +469,13 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
 
 ### Etapa 7 — Acervo
-- [ ] `StarRatingComponent` (0–5, meia estrela, teclado, `ControlValueAccessor` ou `model()`)
-- [ ] Formulário de entrada: status, data de término, nota, opinião (contador 0/500)
-- [ ] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
-- [ ] Editar e remover
-- [ ] Tela "Meu acervo" com dados do Supabase no lugar dos de exemplo, e filtros de status, nota mínima e ano
-- [ ] Marcar na busca os resultados que já estão no acervo
+- [x] `RatingInputComponent` (0–5, meia estrela, teclado, `ControlValueAccessor`)
+- [x] Ficha de entrada: situação, data de término, nota, opinião (contador 0/500)
+- [x] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
+- [x] Editar e remover
+- [x] Tela "Meu acervo" com dados do Supabase no lugar dos de exemplo, e filtros de situação, nota mínima e ano
+- [x] Marcar na busca os resultados que já estão no acervo
+- [ ] Conferir no Supabase real: adicionar, editar e remover com uma conta de verdade
 
 ### Etapa 8 — Amigos
 - [ ] Tela `/amigos` com lista de perfis

@@ -73,7 +73,7 @@ fieldset {
   }
 }
 
-.sort {
+.pick {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -87,6 +87,58 @@ fieldset {
     background: var(--paper);
     color: var(--ink);
   }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+
+  .pick {
+    padding-bottom: 0;
+  }
+}
+
+.clear,
+.state button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.state {
+  max-width: 560px;
+  color: var(--ink-soft);
+
+  p + * {
+    display: inline-block;
+    margin-top: 12px;
+  }
+}
+
+/* O acervo vazio chama para a busca com o mesmo botão vinho do resto do site. */
+.empty a {
+  padding: 12px 22px;
+  background: var(--wine);
+  color: var(--on-wine);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: color-mix(in srgb, var(--wine) 88%, var(--ink));
+  }
+}
+
+.none {
+  padding: 28px 12px;
+  color: var(--ink-soft);
 }
 
 li {

@@ -1,0 +1,254 @@
+/* A mesma ficha de fichário do acervo, com a margem vermelha, agora para preencher. */
+dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow:
+    0 2px 0 var(--line),
+    0 24px 60px -20px rgb(31 27 22 / 55%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--wood) 55%, transparent);
+  }
+
+  &[open] {
+    animation: lift 0.22s ease-out;
+  }
+}
+
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}
+
+form {
+  position: relative;
+  padding: 26px 30px 24px 56px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 36px;
+    border-left: 1px solid color-mix(in srgb, var(--wine) 55%, transparent);
+  }
+}
+
+header {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+
+  app-cover-image {
+    box-shadow: 2px 0 6px -2px rgb(31 27 22 / 45%);
+  }
+}
+
+h2 {
+  font-size: 1.625rem;
+  overflow-wrap: break-word;
+}
+
+.by {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.genres {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-style: italic;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+  padding-top: 22px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+
+  &.wide {
+    grid-column: 1 / -1;
+  }
+
+  > label,
+  .label {
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+  }
+}
+
+select,
+input,
+textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1.5px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+
+  &[aria-invalid='true'] {
+    border-bottom-color: var(--wine);
+  }
+}
+
+/* Linhas de pauta: a opinião se escreve como na ficha de papel. */
+textarea {
+  padding: 4px 2px;
+  border: 0;
+  line-height: 32px;
+  background: repeating-linear-gradient(
+      transparent 0 31px,
+      color-mix(in srgb, var(--line-strong) 60%, transparent) 31px 32px
+    )
+    0 3px / 100% 100% local;
+  resize: vertical;
+}
+
+.date {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.count {
+  justify-self: end;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.field-error,
+.error {
+  color: var(--wine);
+  font-size: 0.9375rem;
+}
+
+.error {
+  margin-top: 18px;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 26px;
+
+  button {
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 3px;
+  }
+}
+
+.primary {
+  border: 0;
+  background: var(--wine);
+  color: var(--on-wine);
+  font-weight: 600;
+
+  &:hover:enabled {
+    background: color-mix(in srgb, var(--wine) 88%, var(--ink));
+  }
+}
+
+.secondary {
+  border: 1px solid var(--line-strong);
+  background: none;
+
+  &:hover {
+    border-color: var(--ink);
+  }
+}
+
+.remove {
+  margin-right: auto;
+  padding-inline: 0 !important;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (max-width: 559px) {
+  dialog {
+    width: 100vw;
+    max-width: none;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+  }
+
+  form {
+    padding: 20px 18px 20px 38px;
+
+    &::before {
+      left: 22px;
+    }
+  }
+
+  header {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  h2 {
+    font-size: 1.375rem;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  footer .primary {
+    flex: 1;
+  }
+}

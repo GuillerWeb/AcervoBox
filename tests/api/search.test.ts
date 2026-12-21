@@ -121,6 +121,7 @@ test('livros: usa o Google, com filtros e capa em https', async () => {
               title: 'Dom Casmurro',
               authors: ['Machado de Assis'],
               publishedDate: '1899',
+              categories: ['Fiction / Classics', 'Fiction', 'England', 'Poesia'],
               imageLinks: { thumbnail: 'http://books.google.com/c?id=g1&zoom=1&edge=curl' },
             },
           },
@@ -145,6 +146,7 @@ test('livros: usa o Google, com filtros e capa em https', async () => {
       'https://covers.openlibrary.org/b/isbn/9788535910663-M.jpg?default=false',
     ],
   );
+  assert.deepEqual(body.results[0].genres, ['Ficção', 'Poesia']);
   const { searchParams } = requests[0];
   assert.equal(searchParams.get('q'), 'intitle:"dom  casmurro " inauthor:"machado"');
   assert.equal(searchParams.get('langRestrict'), 'pt');
@@ -233,6 +235,13 @@ test('destaques: clássicos só pelo Google, com título e ano da lista', async 
       return Response.json({
         items: [
           { id: 'sem-capa', volumeInfo: { title: 'Dom Casmurro', publishedDate: '2019' } },
+          {
+            id: 'outro-livro',
+            volumeInfo: {
+              title: 'Quincas Borba',
+              imageLinks: { thumbnail: 'http://books.google.com/c?id=qb' },
+            },
+          },
           {
             id: 'dc',
             volumeInfo: {

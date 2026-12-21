@@ -1,76 +1,149 @@
-<app-shelf [entries]="visible()" [selectedId]="selected()?.id ?? null" (picked)="choose($event)" />
+@if (entries().length) {
+  <app-shelf
+    [entries]="visible()"
+    [selectedId]="selected()?.id ?? null"
+    (picked)="choose($event)"
+  />
+}
 
 <div class="page">
   <header>
     <h1>Meu acervo</h1>
-    <p>{{ summary() }}. Por enquanto são itens de exemplo.</p>
+    @if (entries().length) {
+      <p>{{ summary() }}.</p>
+    }
   </header>
 
-  <div class="columns">
-    <div class="card" #card>
-      @if (selected(); as entry) {
-        <app-entry-card [entry]="entry" />
-      }
-    </div>
+  <p class="sr-only" role="status">{{ announcement() }}</p>
 
-    <section aria-label="Índice do acervo">
-      <div class="controls">
-        <fieldset>
-          <legend class="sr-only">Mostrar</legend>
-          @for (option of typeOptions; track option.value) {
-            <label>
-              <input
-                type="radio"
-                name="tipo"
-                [value]="option.value"
-                [checked]="type() === option.value"
-                (change)="type.set(option.value)"
-              />
-              <span>{{ option.label }}</span>
-            </label>
-          }
-        </fieldset>
-        <label class="sort">
-          <span>Ordenar por</span>
-          <select (change)="changeSort($event)">
-            @for (option of sortOptions; track option.value) {
-              <option [value]="option.value" [selected]="sort() === option.value">
-                {{ option.label }}
-              </option>
-            }
-          </select>
-        </label>
+  @if (failed()) {
+    <div class="state">
+      <p>Não deu para abrir o seu acervo. Confira sua conexão.</p>
+      <button type="button" (click)="retry()">Tentar de novo</button>
+    </div>
+  } @else if (isLoading() && !entries().length) {
+    <p class="state">Abrindo seu acervo…</p>
+  } @else if (!entries().length) {
+    <div class="state empty">
+      <p>Seu acervo está vazio. Comece por um livro que você leu ou um filme que você viu.</p>
+      <a routerLink="/buscar">Buscar livros e filmes</a>
+    </div>
+  } @else {
+    <div class="columns">
+      <div class="card" #card>
+        @if (selected(); as entry) {
+          <app-entry-card [entry]="entry" [editable]="true" (edit)="edit(entry)" />
+        }
       </div>
 
-      <ol>
-        @for (row of rows(); track row.entry.id) {
-          <li>
-            <button
-              type="button"
-              [class]="row.binding"
-              [attr.aria-pressed]="row.entry.id === selected()?.id"
-              (click)="chooseFromList(row.entry.id)"
-            >
-              <span class="title">{{ row.entry.title }}</span>
-              <span class="by">{{ row.description }}</span>
-              <span class="rating">
-                @if (row.entry.rating !== null) {
-                  <app-rating-stars [rating]="row.entry.rating" />
-                } @else {
-                  Sem nota
-                }
-              </span>
-              <span class="date">
-                @if (row.entry.finishedOn) {
-                  {{ row.entry.finishedOn | date: 'dd/MM/yyyy' }}
-                } @else {
-                  {{ row.entry.status === 'em_andamento' ? 'Em andamento' : 'Sem data' }}
-                }
-              </span>
-            </button>
-          </li>
+      <section aria-label="Índice do acervo">
+        <div class="controls">
+          <fieldset>
+            <legend class="sr-only">Mostrar</legend>
+            @for (option of typeOptions; track option.value) {
+              <label>
+                <input
+                  type="radio"
+                  name="tipo"
+                  [value]="option.value"
+                  [checked]="filters().type === option.value"
+                  (change)="setFilter('type', option.value)"
+                />
+                <span>{{ option.label }}</span>
+              </label>
+            }
+          </fieldset>
+          <label class="pick">
+            <span>Ordenar por</span>
+            <select (change)="changeSort($event)">
+              @for (option of sortOptions; track option.value) {
+                <option [value]="option.value" [selected]="sort() === option.value">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="filters">
+          <label class="pick">
+            <span class="sr-only">Situação</span>
+            <select (change)="setStatus($event)">
+              @for (option of statusOptions(); track option.value) {
+                <option [value]="option.value" [selected]="filters().status === option.value">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="pick">
+            <span class="sr-only">Nota mínima</span>
+            <select (change)="setMinRating($event)">
+              @for (option of ratingOptions; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="(filters().minRating?.toString() ?? '') === option.value"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="pick">
+            <span class="sr-only">Ano de término</span>
+            <select (change)="setFilter('year', selectValue($event))">
+              <option value="all" [selected]="filters().year === 'all'">Qualquer ano</option>
+              @for (year of years(); track year) {
+                <option [value]="year" [selected]="filters().year === year">
+                  Terminados em {{ year }}
+                </option>
+              }
+              <option value="none" [selected]="filters().year === 'none'">Sem data</option>
+            </select>
+          </label>
+          @if (hasFilters()) {
+            <button type="button" class="clear" (click)="clearFilters()">Limpar filtros</button>
+          }
+        </div>
+
+        @if (rows().length) {
+          <ol>
+            @for (row of rows(); track row.entry.id) {
+              <li>
+                <button
+                  type="button"
+                  [class]="row.binding"
+                  [attr.aria-pressed]="row.entry.id === selected()?.id"
+                  (click)="chooseFromList(row.entry.id)"
+                >
+                  <span class="title">{{ row.entry.title }}</span>
+                  <span class="by">{{ row.description }}</span>
+                  <span class="rating">
+                    @if (row.entry.rating !== null) {
+                      <app-rating-stars [rating]="row.entry.rating" />
+                    } @else {
+                      Sem nota
+                    }
+                  </span>
+                  <span class="date">
+                    @if (row.entry.finishedOn) {
+                      {{ row.entry.finishedOn | date: 'dd/MM/yyyy' }}
+                    } @else {
+                      {{ row.when }}
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="none">Nada no acervo com esses filtros.</p>
         }
-      </ol>
-    </section>
-  </div>
+      </section>
+    </div>
+  }
 </div>
+
+@if (editing(); as target) {
+  <app-entry-dialog [target]="target" (closed)="finishEditing(target.entry, $event)" />
+}

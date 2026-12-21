@@ -48,9 +48,10 @@ export class AuthSceneComponent {
 
   private async mount(): Promise<void> {
     // As páginas e lombadas são desenhadas com a Literata, então ela precisa chegar antes.
+    // `document.fonts` falta só no jsdom dos testes.
     const fonts = Promise.allSettled([
-      document.fonts.load('600 40px "Literata Variable"'),
-      document.fonts.load('italic 400 20px "Literata Variable"'),
+      document.fonts?.load('600 40px "Literata Variable"'),
+      document.fonts?.load('italic 400 20px "Literata Variable"'),
     ]);
     const timeout = new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT));
     const [{ mountLibrary }] = await Promise.all([

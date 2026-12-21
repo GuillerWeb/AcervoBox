@@ -1,4 +1,4 @@
-import { CollectionEntry, ItemType } from '../../shared/models/collection-entry';
+import { CollectionEntry, ItemType } from '../app/shared/models/collection-entry';
 
 type Row = [
   type: ItemType,
@@ -10,7 +10,7 @@ type Row = [
   opinion: string | null,
 ];
 
-// Dados de exemplo para montar a tela. Saem quando o acervo vier do Supabase (etapa 7).
+// Acervo de exemplo para os testes.
 const ROWS: Row[] = [
   [
     'book',
@@ -201,14 +201,37 @@ export const SAMPLE_ENTRIES: CollectionEntry[] = ROWS.map(
   ([type, title, creators, year, finishedOn, rating, opinion], index) => ({
     id: `exemplo-${index + 1}`,
     number: index + 1,
+    source: type === 'book' ? 'google_books' : 'tmdb',
+    externalId: String(index + 1),
     type,
     title,
     creators,
     year,
     coverUrl: null,
+    genres: [],
     status: finishedOn ? 'concluido' : 'em_andamento',
     finishedOn,
     rating,
     opinion,
   }),
 );
+
+/** Linha do acervo como o Supabase devolve, com o item junto. */
+export const DOM_CASMURRO_ROW = {
+  id: 'entrada-1',
+  status: 'concluido',
+  finished_on: '2026-11-12',
+  rating: 4.5,
+  opinion: 'Terceira leitura.',
+  created_at: '2026-11-12T10:00:00Z',
+  item: {
+    source: 'google_books',
+    external_id: 'g1',
+    type: 'book',
+    title: 'Dom Casmurro',
+    creators: ['Machado de Assis'],
+    year: 1899,
+    cover_url: null,
+    genres: ['Ficção'],
+  },
+};

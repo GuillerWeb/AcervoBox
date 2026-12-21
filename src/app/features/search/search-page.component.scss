@@ -151,9 +151,50 @@ ul {
 }
 
 li {
+  position: relative;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto 1fr auto;
   min-width: 0;
+}
+
+/* O botão cobre o cartão inteiro: clicar na capa também abre a ficha. */
+.add {
+  justify-self: start;
+  margin: 10px 14px 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+li:hover .add {
+  text-decoration-thickness: 2px;
+}
+
+/* Fita marcadora na capa do que já está no acervo. */
+.stand.owned {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: 26%;
+    width: 16px;
+    height: 34px;
+    background: var(--ribbon);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  }
 }
 
 .stand {
@@ -257,7 +298,8 @@ nav {
   }
 
   .item-title,
-  .item-meta {
+  .item-meta,
+  .add {
     margin-inline: 10px;
   }
 

@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { polyfillDialog } from '../../../testing/dialog';
+import { DOM_CASMURRO_ROW } from '../../../testing/entries';
+import { FakeResponse, provideFakeSupabase, storeAnaSession } from '../../../testing/supabase';
 import { SearchPage } from '../../shared/models/search-result';
 import { SearchPageComponent } from './search-page.component';
 
@@ -23,7 +26,11 @@ const BOOKS: SearchPage = {
   ],
 };
 
-async function open(url: string, reply: () => Response) {
+async function open(
+  url: string,
+  reply: () => Response,
+  database: Record<string, FakeResponse> = {},
+) {
   const fetchMock = vi.fn(async (input: string) => {
     void input;
     return reply();
@@ -31,7 +38,10 @@ async function open(url: string, reply: () => Response) {
   vi.stubGlobal('fetch', fetchMock);
   Element.prototype.scrollIntoView = () => undefined;
   TestBed.configureTestingModule({
-    providers: [provideRouter([{ path: 'buscar', component: SearchPageComponent }])],
+    providers: [
+      provideRouter([{ path: 'buscar', component: SearchPageComponent }]),
+      provideFakeSupabase({ profiles: { body: [] }, ...database }).provider,
+    ],
   });
   const harness = await RouterTestingHarness.create(url);
   const page = harness.routeNativeElement as HTMLElement;
@@ -47,6 +57,7 @@ async function open(url: string, reply: () => Response) {
 }
 
 describe('SearchPageComponent', () => {
+  beforeAll(polyfillDialog);
   afterEach(() => vi.unstubAllGlobals());
 
   it('busca livros, mostra capa e descrição e guarda a busca na URL', async () => {
@@ -113,5 +124,44 @@ describe('SearchPageComponent', () => {
     await vi.waitFor(() =>
       expect(page.querySelector('.featured-note')?.textContent).toContain('chave do TMDB'),
     );
+  });
+
+  it('marca o que já está no acervo e adiciona o resto pela ficha', async () => {
+    localStorage.clear();
+    storeAnaSession();
+    const owned = { ...BOOKS.results[0], source: 'google_books' as const, externalId: 'g1' };
+    const fresh = { ...BOOKS.results[0], externalId: 'OL2W', title: 'Helena' };
+    const { page } = await open(
+      '/buscar',
+      () => Response.json({ ...BOOKS, results: [owned, fresh] }),
+      {
+        'GET collection_entries': { body: [DOM_CASMURRO_ROW] },
+        'POST items': { status: 201, body: null },
+        'GET items': { body: { id: 'item-2' } },
+        'POST collection_entries': {
+          status: 201,
+          body: {
+            ...DOM_CASMURRO_ROW,
+            id: 'entrada-2',
+            item: {
+              ...DOM_CASMURRO_ROW.item,
+              source: 'open_library',
+              external_id: 'OL2W',
+              title: 'Helena',
+            },
+          },
+        },
+      },
+    );
+    const buttons = () => [...page.querySelectorAll<HTMLButtonElement>('.featured .add')];
+    await vi.waitFor(() => expect(buttons()[0]?.textContent).toContain('No seu acervo'));
+    expect(page.querySelectorAll('.stand.owned')).toHaveLength(1);
+
+    buttons()[1].click();
+    await vi.waitFor(() => expect(page.querySelector('dialog h2')?.textContent).toBe('Helena'));
+    page.querySelector<HTMLFormElement>('dialog form')!.requestSubmit();
+    await vi.waitFor(() => expect(page.querySelector('dialog')).toBeNull());
+    expect(page.querySelector('[role=status].sr-only')?.textContent).toContain('Helena entrou');
+    await vi.waitFor(() => expect(buttons()[1].textContent).toContain('No seu acervo'));
   });
 });

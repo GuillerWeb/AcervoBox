@@ -296,3 +296,31 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Dá o que olhar antes da primeira busca e combina com o público do grupo. Guardar só o código do Google mantém um formato único para a etapa 7.
 - **Alternativas rejeitadas:** Lista de mais procurados da Open Library, com livros quase todos em inglês; capas da Open Library para os clássicos sem capa no Google, porque a escolha foi usar só o Google Books.
 - **Consequências:** Cada carga da faixa faz até 15 chamadas ao TMDB e 14 ao Google Books, uma vez por dia na Vercel; no computador, toda vez. A lista do TMDB pode trazer itens que não são filmes comuns, como a gravação de uma pré-estreia. Na etapa 7, as capas das faixas passam a ser clicáveis como os resultados, e pode entrar a faixa "Adicionados recentemente pelos amigos".
+
+### DEC-029 — Acervo: ficha única, estado no serviço e nota como controle deslizante
+
+- **Data:** 2026-12-21
+- **Status:** Aceita
+- **Contexto:** A etapa 7 liga a busca e a tela "Meu acervo" ao Supabase. Adicionar e editar pedem os mesmos campos, e as duas telas precisam saber o que já está no acervo.
+- **Decisão:**
+  - Uma só ficha, `EntryDialogComponent`, num `<dialog>` nativo aberto com `showModal()`, para adicionar (pela busca) e editar (pela busca ou pela ficha do acervo). Remover pede um segundo clique em "Confirmar remoção".
+  - `CollectionService` guarda o acervo de quem entrou num `resource` ligado ao usuário. Depois de adicionar, editar ou remover, atualiza a lista com a linha que o Supabase devolve, sem recarregar tudo.
+  - O número da ficha segue a ordem de inclusão; remover um item renumera os seguintes.
+  - Campo de nota próprio (`RatingInputComponent`) com `role="slider"`: setas andam meia estrela, Home e End vão a 0 e 5, Delete tira a nota; clicar na metade esquerda de uma estrela dá meia. Implementa `ControlValueAccessor`.
+  - A situação muda de nome pelo tipo ("Quero ler"/"Quero ver", "Lendo"/"Vendo", "Lido"/"Visto"); sem tipo definido, "Quero ler ou ver" etc.
+  - Data de término não pode ser depois de hoje.
+  - Na faixa de clássicos (DEC-028), só vale o resultado do Google cujo título contém o título procurado: antes, "O Ateneu" vinha com a capa de outro livro.
+  - Não há `.env.example`, por escolha do dono do projeto; o README e a seção 6 do `CLAUDE.md` dão os dois nomes de variável.
+- **Motivos:** O `<dialog>` nativo já prende o foco, fecha com Esc e escurece o fundo, sem biblioteca. Um serviço único deixa a busca e o acervo sempre de acordo. `slider` é o papel de acessibilidade que melhor descreve uma escala de 0 a 5.
+- **Alternativas rejeitadas:** Página própria para a ficha (perderia a busca de vista); grupo de 11 botões de opção para a nota (lento no teclado); recarregar o acervo inteiro depois de cada mudança.
+- **Consequências:** O jsdom não tem `showModal`, então os testes usam `src/testing/dialog.ts`. O acervo de exemplo saiu da tela e virou dado de teste em `src/testing/entries.ts`. Na etapa 8, a ficha do acervo de outra pessoa usa `editable` falso.
+
+### DEC-030 — Gênero dos livros e filmes na ficha
+
+- **Data:** 2026-12-21
+- **Status:** Aceita
+- **Contexto:** Os gêneros já eram gravados em `items.genres`, mas não apareciam. O TMDB devolve gêneros em português. O Google Books devolve só a categoria principal, em inglês e genérica ("Fiction"), às vezes com valores que não são gênero ("England"). A Open Library não tem gênero confiável (DEC-027).
+- **Decisão:** A API traduz as categorias do Google pela lista de categorias principais do Google Books (BISAC), em `api/_lib/book-genres.ts`, e descarta o resto. A ficha do acervo e a ficha de adicionar mostram até três gêneros numa frase, sem etiquetas (DEC-022).
+- **Motivos:** É a informação que as APIs oferecem, sem custo extra. Traduzir no servidor deixa o banco já em português.
+- **Alternativas rejeitadas:** Mostrar a categoria em inglês; usar os assuntos da Open Library, livres demais; inventar gêneros mais finos ("Romance", "Realismo") que nenhuma API fornece.
+- **Consequências:** A maioria dos romances aparece só como "Ficção". Itens gravados antes desta mudança mantêm a categoria em inglês, porque o RLS não deixa atualizar `items`; se houver algum, uma migração pode traduzi-los.

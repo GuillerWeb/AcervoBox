@@ -10,11 +10,17 @@ Precisa do Node.js 24.
 
 ```bash
 npm install
-cp .env.example .env.local
 npm start
 ```
 
-Preencha o `.env.local` com as chaves do TMDB e do Google Books. Sem elas, só a busca de livros funciona, pela Open Library.
+Antes, crie na pasta do projeto um arquivo `.env.local` com as chaves do TMDB e do Google Books:
+
+```
+TMDB_API_TOKEN=
+GOOGLE_BOOKS_API_KEY=
+```
+
+O arquivo não vai para o Git. Sem elas, só a busca de livros funciona, pela Open Library.
 
 Abra `http://localhost:4200`.
 

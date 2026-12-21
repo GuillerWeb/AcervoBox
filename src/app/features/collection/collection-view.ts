@@ -1,7 +1,24 @@
-import { CollectionEntry, ItemType } from '../../shared/models/collection-entry';
+import { CollectionEntry, EntryStatus, ItemType } from '../../shared/models/collection-entry';
 
 export type TypeFilter = 'all' | ItemType;
+export type StatusFilter = 'all' | 'none' | EntryStatus;
 export type SortKey = 'finished' | 'rating' | 'title' | 'added';
+
+export interface EntryFilters {
+  type: TypeFilter;
+  status: StatusFilter;
+  /** `null` mostra também os itens sem nota. */
+  minRating: number | null;
+  /** Ano de término, `none` para sem data ou `all`. */
+  year: string;
+}
+
+export const NO_FILTERS: EntryFilters = {
+  type: 'all',
+  status: 'all',
+  minRating: null,
+  year: 'all',
+};
 
 export interface ShelfGroup {
   label: string;
@@ -22,8 +39,24 @@ const COMPARATORS: Record<SortKey, (a: CollectionEntry, b: CollectionEntry) => n
   added: (a, b) => b.number - a.number,
 };
 
-export function filterEntries(entries: CollectionEntry[], type: TypeFilter): CollectionEntry[] {
-  return type === 'all' ? entries : entries.filter((entry) => entry.type === type);
+export function filterEntries(
+  entries: CollectionEntry[],
+  filters: Partial<EntryFilters>,
+): CollectionEntry[] {
+  const { type, status, minRating, year } = { ...NO_FILTERS, ...filters };
+  return entries.filter(
+    (entry) =>
+      (type === 'all' || entry.type === type) &&
+      (status === 'all' || (entry.status ?? 'none') === status) &&
+      (minRating === null || (entry.rating ?? -1) >= minRating) &&
+      (year === 'all' || yearOf(entry) === year),
+  );
+}
+
+/** Anos de término presentes no acervo, do mais recente ao mais antigo. */
+export function finishedYears(entries: CollectionEntry[]): string[] {
+  const years = new Set(entries.flatMap((entry) => (entry.finishedOn ? [yearOf(entry)] : [])));
+  return [...years].sort().reverse();
 }
 
 export function sortEntries(entries: CollectionEntry[], key: SortKey): CollectionEntry[] {
@@ -43,4 +76,8 @@ export function groupByYear(entries: CollectionEntry[]): ShelfGroup[] {
     }
   }
   return groups;
+}
+
+function yearOf(entry: CollectionEntry): string {
+  return entry.finishedOn?.slice(0, 4) ?? 'none';
 }

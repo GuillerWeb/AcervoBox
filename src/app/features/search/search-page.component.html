@@ -126,7 +126,7 @@
           <ul class="strip">
             @for (row of featuredRows(); track row.item.externalId) {
               <li>
-                <div class="stand">
+                <div class="stand" [class.owned]="row.owned">
                   <app-cover-image
                     [url]="row.item.coverUrl"
                     [title]="row.item.title"
@@ -135,6 +135,10 @@
                 </div>
                 <h3 class="item-title">{{ row.item.title }}</h3>
                 <p class="item-meta">{{ row.description }}</p>
+                <button type="button" class="add" (click)="open(row.item)">
+                  {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
+                  <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
+                </button>
               </li>
             }
           </ul>
@@ -146,7 +150,7 @@
       <ul>
         @for (row of rows(); track row.item.externalId) {
           <li>
-            <div class="stand">
+            <div class="stand" [class.owned]="row.owned">
               <app-cover-image
                 [url]="row.item.coverUrl"
                 [title]="row.item.title"
@@ -155,6 +159,10 @@
             </div>
             <h2 class="item-title">{{ row.item.title }}</h2>
             <p class="item-meta">{{ row.description }}</p>
+            <button type="button" class="add" (click)="open(row.item)">
+              {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
+              <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
+            </button>
           </li>
         }
       </ul>
@@ -175,3 +183,9 @@
     }
   </section>
 </div>
+
+@if (target(); as current) {
+  <app-entry-dialog [target]="current" (closed)="finishEntry(current, $event)" />
+}
+
+<p class="sr-only" role="status">{{ announcement() }}</p>

@@ -53,13 +53,37 @@ h2 {
   line-height: 1.45;
 }
 
+.genres {
+  margin: -4px 0 12px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-style: italic;
+}
+
 .opinion {
   margin-top: 24px;
   font-size: 1.125rem;
 }
 
-.date {
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
   margin-top: 20px;
+
+  button {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--wine);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.date {
   color: var(--ink-soft);
   font-size: 0.9375rem;
 }

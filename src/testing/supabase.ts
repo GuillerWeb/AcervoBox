@@ -10,7 +10,9 @@ export interface FakeResponse {
 }
 
 export interface FakeRequest {
+  method: string;
   path: string;
+  search: URLSearchParams;
   body: Record<string, unknown>;
 }
 
@@ -33,16 +35,26 @@ export const authError = (status: number, code: string): FakeResponse => ({
 /**
  * Cliente de verdade do Supabase, com a rede trocada por respostas prontas.
  * A chave é o fim do caminho: `rpc/username_available`, `signup`, `token`, `profiles`.
+ * Com o método na frente (`POST items`), vale só para ele e tem preferência.
  */
 export function provideFakeSupabase(responses: Record<string, FakeResponse>) {
   const requests: FakeRequest[] = [];
   const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const path = new URL(input instanceof Request ? input.url : input).pathname;
-    requests.push({ path, body: JSON.parse(String(init?.body ?? '{}')) });
-    const key = Object.keys(responses).find((end) => path.endsWith(end));
+    const url = new URL(input instanceof Request ? input.url : input);
+    const method = init?.method ?? 'GET';
+    const payload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    requests.push({ method, path: url.pathname, search: url.searchParams, body: payload });
+    const matches = (key: string) => {
+      const [verb, end] = key.includes(' ') ? key.split(' ') : [method, key];
+      return verb === method && url.pathname.endsWith(end);
+    };
+    const keys = Object.keys(responses);
+    const key =
+      keys.find((key) => key.includes(' ') && matches(key)) ??
+      keys.find((key) => !key.includes(' ') && matches(key));
     if (!key) throw new TypeError('Failed to fetch');
     const { status = 200, body } = responses[key];
-    return new Response(JSON.stringify(body), {
+    return new Response(status === 204 ? null : JSON.stringify(body), {
       status,
       headers: { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' },
     });

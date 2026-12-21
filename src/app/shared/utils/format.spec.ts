@@ -1,5 +1,5 @@
 import { bindingFor } from './binding';
-import { countLabel, describeItem, formatRating } from './format';
+import { countLabel, describeGenres, describeItem, formatRating } from './format';
 
 describe('formatação', () => {
   it('mostra a nota com vírgula e uma casa', () => {
@@ -12,6 +12,15 @@ describe('formatação', () => {
       'Filme de Orson Welles, 1941',
     );
     expect(describeItem({ type: 'book', creators: [], year: null })).toBe('Livro');
+  });
+
+  it('junta até três gêneros numa frase', () => {
+    expect(describeGenres([])).toBe('');
+    expect(describeGenres(['Ficção'])).toBe('Ficção');
+    expect(describeGenres(['Ficção científica', 'Ação', 'Aventura', 'Drama'])).toBe(
+      'Ficção científica, ação e aventura',
+    );
+    expect(describeGenres(['Drama', 'Drama', 'História'])).toBe('Drama e história');
   });
 
   it('usa singular e plural', () => {

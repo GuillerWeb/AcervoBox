@@ -1,4 +1,5 @@
 import type { SearchPage, SearchResult } from '../../src/app/shared/models/search-result.js';
+import { bookGenres } from './book-genres.js';
 import { fetchJson, yearOf } from './http.js';
 
 const PAGE_SIZE = 20;
@@ -68,7 +69,8 @@ export async function findGoogleBook(
   url.searchParams.set('langRestrict', 'pt');
   url.searchParams.set('key', key);
   const { items = [] } = await fetchJson<VolumeSearch>(url);
-  const books = items.flatMap(toResult);
+  // O Google às vezes devolve outro livro do mesmo autor: só vale o que tem o título procurado.
+  const books = items.flatMap(toResult).filter((book) => fold(book.title).includes(fold(title)));
   const withCover = books.find((book) => book.coverUrl?.startsWith('https://books.google'));
   return withCover ?? (books[0] ? { ...books[0], coverUrl: null } : null);
 }
@@ -97,7 +99,7 @@ function toResult({ id, volumeInfo: info }: Volume): SearchResult[] {
       creators: info.authors ?? [],
       year: yearOf(info.publishedDate),
       coverUrl: coverOf(info),
-      genres: info.categories ?? [],
+      genres: bookGenres(info.categories),
     },
   ];
 }
@@ -109,4 +111,14 @@ function coverOf(info: NonNullable<Volume['volumeInfo']>): string | null {
   if (thumbnail) return thumbnail.replace(/^http:/, 'https:').replace('&edge=curl', '');
   const isbn = info.industryIdentifiers?.find(({ type }) => type.startsWith('ISBN'))?.identifier;
   return isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false` : null;
+}
+
+/** Sem acentos, sem pontuação e em minúsculas, para comparar títulos. */
+function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[^a-zA-Z0-9 ]/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .trim();
 }
