@@ -85,7 +85,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Nota média geral e por tipo.
 - Itens concluídos por ano (e por tipo).
 - Distribuição de notas (0, 0,5, … 5).
-- Visíveis na página de perfil de cada usuário.
+- Visíveis na seção "Em números", no fim de `/acervo` e de `/u/:username` (só para o dono e os amigos). Gráficos em HTML e CSS, sem biblioteca (DEC-033).
 
 ### 3.6 Exportação
 - Botão "Exportar CSV" no próprio acervo, gerado **no navegador** (sem servidor).
@@ -391,6 +391,7 @@ acervobox/
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
 │       │   ├── collection/       # collection.service.ts (acervo de quem entrou e leitura dos outros)
 │       │   ├── users/            # users.service.ts (busca por nome, amizades, totais e últimos itens)
+│       │   ├── stats/            # stats.service.ts (lê as views de estatística)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
 │       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle, confirm-button
@@ -401,7 +402,7 @@ acervobox/
 │           ├── search/           # busca + filtros
 │           ├── collection/       # meu acervo, estante, ficha e entry-dialog/ (adicionar e editar)
 │           ├── users/            # lista de amigos, perfil /u/:username
-│           └── stats/            # componentes de estatística
+│           └── stats/            # painel "Em números" (totais, por ano e notas)
 └── .github/
     └── workflows/
         ├── ci.yml                # lint, testes e build
@@ -509,9 +510,10 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Conferir no Supabase real com duas contas
 
 ### Etapa 9 — Estatísticas
-- [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
-- [ ] Cards de totais e médias
-- [ ] Gráfico simples de itens por ano e distribuição de notas (decidir lib e registrar)
+- [x] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
+- [x] Totais e médias
+- [x] Gráficos de itens por ano e distribuição de notas, sem biblioteca (DEC-033)
+- [ ] Conferir no Supabase real, com o próprio acervo e o de um amigo
 
 ### Etapa 10 — Exportação CSV
 - [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)

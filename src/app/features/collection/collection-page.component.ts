@@ -29,6 +29,7 @@ import {
   finishedYears,
   sortEntries,
 } from './collection-view';
+import { StatsPanelComponent } from '../stats/stats-panel.component';
 import { EntryCardComponent } from './entry-card.component';
 import {
   EntryDialogComponent,
@@ -49,6 +50,7 @@ const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandona
     RatingStarsComponent,
     RouterLink,
     ShelfComponent,
+    StatsPanelComponent,
   ],
   templateUrl: './collection-page.component.html',
   styleUrl: './collection-page.component.scss',
@@ -103,6 +105,13 @@ export class CollectionPageComponent {
   protected readonly isFriend = computed(
     () => !this.own() && this.other.hasValue() && !!this.other.value().profile?.isFriend,
   );
+  /** De quem são os números: de quem entrou ou do amigo. */
+  protected readonly statsUserId = computed(() => {
+    if (this.own()) return this.auth.user()?.id ?? null;
+    return this.isFriend() && this.other.hasValue()
+      ? (this.other.value().profile?.id ?? null)
+      : null;
+  });
   protected readonly friendBusy = signal(false);
   protected readonly friendFailed = signal(false);
 

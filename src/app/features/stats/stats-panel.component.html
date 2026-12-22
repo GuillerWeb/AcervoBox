@@ -1,0 +1,103 @@
+<section aria-labelledby="stats-title">
+  <h2 id="stats-title">Em números</h2>
+
+  @if (stats(); as stats) {
+    <dl class="totals">
+      <div>
+        <dt>{{ stats.books + stats.films === 1 ? 'item' : 'itens' }}</dt>
+        <dd>{{ stats.books + stats.films }}</dd>
+      </div>
+      <div>
+        <dt>{{ stats.books === 1 ? 'livro' : 'livros' }}</dt>
+        <dd>{{ stats.books }}</dd>
+      </div>
+      <div>
+        <dt>{{ stats.films === 1 ? 'filme' : 'filmes' }}</dt>
+        <dd>{{ stats.films }}</dd>
+      </div>
+      <div class="average">
+        <dt>de nota média</dt>
+        <dd>{{ stats.average === null ? '–' : formatRating(stats.average) }}</dd>
+      </div>
+    </dl>
+    <p class="note">{{ averages() }}</p>
+
+    <div class="charts">
+      <figure class="years">
+        <figcaption>
+          <h3>Terminados por ano</h3>
+          @if (years().length) {
+            <p class="key" aria-hidden="true">
+              <span class="swatch book"></span>Livros <span class="swatch film"></span>Filmes
+            </p>
+          }
+        </figcaption>
+
+        @if (years().length) {
+          <div class="columns" aria-hidden="true">
+            @for (year of years(); track year.year) {
+              <div class="column">
+                <span class="count">{{ year.total || '' }}</span>
+                <span class="stack">
+                  <span class="film" [style.height.%]="year.films.height"></span>
+                  <span class="book" [style.height.%]="year.books.height"></span>
+                </span>
+                <span class="year">{{ year.year }}</span>
+              </div>
+            }
+          </div>
+          <table class="sr-only">
+            <caption>
+              Itens terminados por ano
+            </caption>
+            <tr>
+              <th scope="col">Ano</th>
+              <th scope="col">Livros</th>
+              <th scope="col">Filmes</th>
+            </tr>
+            @for (year of years(); track year.year) {
+              <tr>
+                <th scope="row">{{ year.year }}</th>
+                <td>{{ year.books.count }}</td>
+                <td>{{ year.films.count }}</td>
+              </tr>
+            }
+          </table>
+        } @else {
+          <p class="none">Nada com data de término ainda. A data entra na ficha de cada item.</p>
+        }
+      </figure>
+
+      <figure class="ratings">
+        <figcaption><h3>Notas dadas</h3></figcaption>
+        @if (rated()) {
+          <table>
+            <caption class="sr-only">
+              Quantos itens receberam cada nota
+            </caption>
+            @for (row of ratings(); track row.rating) {
+              <tr>
+                <th scope="row">{{ formatRating(row.rating) }}</th>
+                <td class="bar" aria-hidden="true">
+                  <span [style.width.%]="row.width"></span>
+                </td>
+                <td class="total">{{ row.total }}</td>
+              </tr>
+            }
+          </table>
+        } @else {
+          <p class="none">
+            Nenhuma nota ainda. Dê estrelas na ficha de um item para ver a conta aqui.
+          </p>
+        }
+      </figure>
+    </div>
+  } @else if (failed()) {
+    <p class="none">
+      Não deu para carregar os números.
+      <button type="button" (click)="retry()">Tentar de novo</button>
+    </p>
+  } @else {
+    <p class="none">Fazendo as contas…</p>
+  }
+</section>

@@ -138,6 +138,14 @@ describe('amizade', () => {
     assert.equal((await entriesOf(bia, ANA)).rows.length, 2);
     assert.equal((await entriesOf(ana, BIA)).rows.length, 1);
     assert.equal((await entriesOf(caio, ANA)).rows.length, 0);
+    // Os gráficos do amigo saem das mesmas views, com os mesmos números do dono.
+    for (const view of ['user_stats', 'user_items_per_year', 'user_rating_distribution']) {
+      const query = `select count(*)::int as n from public.${view} where user_id = $1`;
+      const own = (await ana(query, [ANA])).rows[0].n;
+      assert.ok(own > 0, view);
+      assert.equal((await bia(query, [ANA])).rows[0].n, own, view);
+      assert.equal((await caio(query, [ANA])).rows[0].n, 0, view);
+    }
     const seen = await ana('select user_id from public.friendships');
     assert.deepEqual(seen.rows, [{ user_id: BIA }]);
     assert.equal((await caio('select * from public.friendships')).rows.length, 0);

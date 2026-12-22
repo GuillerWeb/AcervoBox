@@ -12,7 +12,6 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 | Tema | Quando | Sugestão |
 |---|---|---|
 | SMTP próprio e redefinição de senha (DEC-025) | Antes do lançamento | Avaliar um serviço gratuito |
-| Biblioteca de gráficos | Etapa 9 | Avaliar SVG próprio antes de adicionar dependência |
 | Repositório público ou privado | Antes do lançamento | Sem bloqueio: o código não traz nome completo nem chave secreta |
 
 ## Decisões
@@ -354,3 +353,17 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** A privacidade fica no banco, não só na tela. Confirmar sozinho é o mais simples para um grupo pequeno, que já se conhece.
 - **Alternativas rejeitadas:** Pedido que a outra pessoa precisa aceitar (escolha do dono do projeto); seguir sem reciprocidade; esconder também os nomes de usuário, o que impediria a busca.
 - **Consequências:** Qualquer pessoa logada pode adicionar outra e passar a ver o acervo dela sem aprovação; a outra pode desfazer a amizade a qualquer momento. Os nomes de usuário continuam visíveis para todos os logados. É preciso rodar `npm run db:push` e gerar de novo o `database.types.ts` (a tabela já foi escrita nele no mesmo formato do gerador).
+
+### DEC-033 — Estatísticas no fim do acervo, com gráficos sem biblioteca
+
+- **Data:** 2026-12-22
+- **Status:** Aceita
+- **Contexto:** A etapa 9 pedia totais, médias, itens terminados por ano e distribuição de notas, e deixava pendente a escolha da biblioteca de gráficos.
+- **Decisão:**
+  - Os números aparecem na seção "Em números", no fim de `/acervo` e de `/u/:username` (só para amigos, como o acervo). Não há rota nova.
+  - `StatsService` (`core/stats`) lê as três views da 0005 filtrando pela pessoa; `buildStats` junta tudo, preenche os anos sem nada e as 11 notas de 0 a 5.
+  - Gráficos feitos com HTML e CSS, sem dependência: colunas empilhadas por ano (livros em `--wine`, filmes em `--brass`, até os últimos 8 anos) e barras por nota numa `<table>`. O gráfico de anos tem uma tabela só para leitor de tela.
+  - No próprio acervo, os números são lidos de novo depois de adicionar, editar ou remover.
+- **Motivos:** Dois gráficos simples não justificam uma biblioteca de dezenas de kB; o CSS segue os tokens e os dois temas sem configuração extra. Ler as views mantém a conta igual à do banco e sob o mesmo RLS.
+- **Alternativas rejeitadas:** Chart.js, ECharts ou ngx-charts (peso e visual genérico); calcular tudo no navegador a partir do acervo (duplicaria a regra das views); rota própria de estatísticas.
+- **Consequências:** Cada abertura de acervo faz três consultas pequenas a mais. Gráficos mais complexos no futuro podem pedir rever esta decisão.

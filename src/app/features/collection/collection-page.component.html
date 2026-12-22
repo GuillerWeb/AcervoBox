@@ -184,6 +184,10 @@
         }
       </section>
     </div>
+
+    @if (statsUserId(); as userId) {
+      <app-stats-panel [userId]="userId" [revision]="entries()" />
+    }
   }
 </div>
 

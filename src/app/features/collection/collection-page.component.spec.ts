@@ -33,7 +33,13 @@ const FILM_ROW = {
 async function open(database: Record<string, FakeResponse>) {
   localStorage.clear();
   storeAnaSession();
-  const fake = provideFakeSupabase({ profiles: { body: [] }, ...database });
+  const fake = provideFakeSupabase({
+    profiles: { body: [] },
+    user_stats: { body: null },
+    user_items_per_year: { body: [] },
+    user_rating_distribution: { body: [] },
+    ...database,
+  });
   TestBed.configureTestingModule({
     providers: [provideRouter([]), fake.provider, { provide: LOCALE_ID, useValue: 'pt-BR' }],
   });
