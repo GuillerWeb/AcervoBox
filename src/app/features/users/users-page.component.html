@@ -1,0 +1,110 @@
+<div class="page">
+  <header>
+    <h1>Amigos</h1>
+    <p>Só os seus amigos veem o seu acervo, e você vê o deles.</p>
+  </header>
+
+  <p class="sr-only" role="status">{{ announcement() }}</p>
+
+  <section class="find" aria-labelledby="find-title">
+    <h2 id="find-title">Adicionar amigo</h2>
+    <form role="search" (submit)="search($event, field)">
+      <label for="find-name">Nome de usuário</label>
+      <div class="field">
+        <input
+          #field
+          id="find-name"
+          type="search"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="20"
+          placeholder="Ex.: bia"
+        />
+        <button type="submit">Procurar</button>
+      </div>
+    </form>
+
+    @if (term()) {
+      <div class="results" aria-live="polite">
+        @if (searchFailed()) {
+          <p class="note">Não deu para procurar agora. Confira sua conexão e tente de novo.</p>
+        } @else if (searching()) {
+          <p class="note">Procurando…</p>
+        } @else if (!results().length) {
+          <p class="note">Ninguém com “{{ term() }}” no nome de usuário.</p>
+        } @else {
+          <ul>
+            @for (person of results(); track person.id) {
+              <li>
+                <span class="who">
+                  <span class="name">{{ person.username }}</span>
+                  <span class="since">Desde {{ person.joinedAt | date: "MMMM 'de' y" }}</span>
+                </span>
+                @if (person.isFriend) {
+                  <a [routerLink]="['/u', person.username]">Ver acervo</a>
+                } @else {
+                  <span class="action">
+                    <app-confirm-button
+                      label="Adicionar"
+                      [context]="person.username"
+                      [question]="'Adicionar ' + person.username + ' aos seus amigos?'"
+                      confirmLabel="Confirmar"
+                      busyLabel="Adicionando…"
+                      [busy]="adding() === person.id"
+                      (confirmed)="add(person)"
+                    />
+                    @if (addFailed() === person.id) {
+                      <span class="error" role="alert">Não deu para adicionar. Tente de novo.</span>
+                    }
+                  </span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </section>
+
+  <section aria-labelledby="friends-title">
+    <h2 id="friends-title">Seus amigos</h2>
+    @if (failed()) {
+      <div class="state">
+        <p>Não deu para abrir a lista de amigos. Confira sua conexão.</p>
+        <button type="button" (click)="retry()">Tentar de novo</button>
+      </div>
+    } @else if (isLoading() && !friends().length) {
+      <p class="state">Abrindo a lista de amigos…</p>
+    } @else if (!friends().length) {
+      <p class="state">
+        Você ainda não adicionou ninguém. Procure alguém pelo nome de usuário para ver o que a
+        pessoa guardou.
+      </p>
+    } @else {
+      <ul class="friends">
+        @for (friend of friends(); track friend.id) {
+          <li>
+            <a [routerLink]="['/u', friend.username]">
+              <span class="who">
+                <span class="name">{{ friend.username }}</span>
+                <span class="summary">{{ friend.summary }}</span>
+                <span class="since">Desde {{ friend.joinedAt | date: "MMMM 'de' y" }}</span>
+              </span>
+              <span class="ledge" aria-hidden="true">
+                @for (spine of friend.spines; track $index) {
+                  <span
+                    class="spine"
+                    [class]="spine.className"
+                    [style.height.%]="spine.height * 100"
+                    [class.film]="spine.type === 'film'"
+                  ></span>
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

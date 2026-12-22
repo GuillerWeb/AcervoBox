@@ -1,0 +1,273 @@
+header {
+  padding-block: 48px 36px;
+
+  .unfriend {
+    margin-top: 14px;
+  }
+
+  .error {
+    color: var(--wine);
+  }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--ink-soft);
+
+    &::before {
+      content: '‹ ';
+    }
+
+    &:hover {
+      color: var(--wine);
+    }
+  }
+
+  p {
+    margin-top: 10px;
+    color: var(--ink-soft);
+  }
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.card {
+  position: sticky;
+  top: 24px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+/* Abas de fichário: a escolhida encosta na lista. */
+fieldset {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  label {
+    position: relative;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  span {
+    display: block;
+    margin-bottom: -1px;
+    padding: 9px 20px;
+    border: 1px solid transparent;
+    border-radius: 8px 8px 0 0;
+    color: var(--ink-soft);
+  }
+
+  label:hover span {
+    color: var(--ink);
+  }
+
+  input:checked + span {
+    background: var(--paper);
+    border-color: var(--line-strong);
+    border-bottom-color: var(--paper);
+    color: var(--ink);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--wine);
+    outline-offset: 2px;
+  }
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+
+  select {
+    min-height: 34px;
+    border: 0;
+    background: var(--paper);
+    color: var(--ink);
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+
+  .pick {
+    padding-bottom: 0;
+  }
+}
+
+.clear,
+.state button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.state {
+  max-width: 560px;
+  color: var(--ink-soft);
+
+  p + * {
+    display: inline-block;
+    margin-top: 12px;
+  }
+}
+
+/* O acervo vazio chama para a busca com o mesmo botão vinho do resto do site. */
+.empty a {
+  padding: 12px 22px;
+  background: var(--wine);
+  color: var(--on-wine);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: color-mix(in srgb, var(--wine) 88%, var(--ink));
+  }
+}
+
+.none {
+  padding: 28px 12px;
+  color: var(--ink-soft);
+}
+
+li {
+  border-bottom: 1px solid var(--line);
+}
+
+li button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 20px;
+  width: 100%;
+  padding: 14px 12px 14px 28px;
+  border: 0;
+  background: none;
+  text-align: left;
+
+  /* A cor da lombada liga a linha ao livro na estante. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 12px;
+    left: 0;
+    width: 8px;
+    background: var(--cloth);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+    transition: width 0.2s;
+  }
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background: var(--card);
+  }
+
+  &[aria-pressed='true']::before {
+    width: 16px;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.title {
+  font: 400 1.1875rem/1.35 var(--font-title);
+}
+
+.by {
+  grid-area: 2 / 1;
+}
+
+.rating {
+  grid-area: 1 / 2;
+}
+
+.by,
+.date {
+  color: var(--ink-soft);
+}
+
+.by,
+.date,
+.rating {
+  font-size: 0.9375rem;
+}
+
+.date,
+.rating {
+  justify-self: end;
+}
+
+.date {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@media (max-width: 959px) {
+  header {
+    padding-block: 32px 24px;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .card {
+    position: static;
+  }
+}
+
+@media (max-width: 559px) {
+  .controls {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
+  fieldset span {
+    padding-inline: 16px;
+  }
+
+  .title,
+  .by {
+    grid-column: 1 / -1;
+  }
+
+  .rating {
+    grid-area: 3 / 1;
+    justify-self: start;
+  }
+}

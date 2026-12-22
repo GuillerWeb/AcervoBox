@@ -39,6 +39,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 | Proxy das APIs externas | Vercel Functions (pasta `/api`, Node/TypeScript) |
 | Banco, autenticação e autorização | Supabase (plano gratuito): Postgres, Supabase Auth, Row Level Security |
 | Cliente do banco | `@supabase/supabase-js` |
+| Cena 3D das telas de auth | Three.js 0.187 (`three@0.187.0`), carregado sob demanda (DEC-016) |
 | APIs de catálogo | TMDB (filmes), Google Books (livros), Open Library (livros, fallback e capas) |
 
 **Não existe backend próprio.** O Angular conversa direto com o Supabase (protegido por RLS) e com as Vercel Functions (que escondem as chaves das APIs externas).
@@ -48,27 +49,36 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 ### 3.1 Conta
 - Cadastro com **apenas** nome de usuário, e-mail e senha.
 - Nome de usuário único, minúsculo, regex `^[a-z0-9_]{3,20}$`.
+- Senha com no mínimo 8 caracteres (validar na UI e configurar o mesmo mínimo no Supabase Auth).
 - Login por e-mail **ou** por nome de usuário (via função SQL que resolve o e-mail).
 - Logout. Rota protegida por guard.
-- Redefinição de senha: depende de SMTP próprio (ver DECISOES, DEC-015).
+- Redefinição de senha: depende de SMTP próprio (DEC-025). Até lá, o link "Esqueci a senha" fica oculto.
+- E-mail único: o cadastro recusa e-mail que já tem conta. Sem confirmação por e-mail (DEC-025).
+- "Manter conectado" no login: marcado, a sessão fica no `localStorage`; desmarcado, no `sessionStorage`, e termina ao fechar a aba (DEC-026).
 
 ### 3.2 Busca
 - Seletor de tipo: **Livro** ou **Filme**.
 - Filmes (TMDB): texto, ano de lançamento, idioma dos resultados (padrão `pt-BR`), paginação.
 - Livros (Google Books): texto, filtro por título (`intitle:`), autor (`inauthor:`), ISBN (`isbn:`), idioma (`langRestrict`), paginação. Se o Google Books falhar ou não retornar nada, consultar a Open Library.
 - Resultado mostra capa, título, ano e autor/diretor. Sem capa → imagem padrão `public/assets/capa-padrao.svg`.
-- Indicar quando o item já está no acervo do usuário.
+- Antes de buscar, a aba mostra uma faixa (DEC-028): em Filmes, os 14 mais vistos da semana no TMDB; em Livros, 14 clássicos da literatura brasileira de uma lista fixa (`api/_lib/classics.ts`), procurados só no Google Books.
+- Indicar quando o item já está no acervo do usuário: fita marcadora na capa e o botão "No seu acervo", que abre a ficha para editar.
 
 ### 3.3 Acervo
 - Adicionar item com: status (opcional), data de término (opcional), nota 0–5 em passos de 0,5 (opcional), opinião curta (opcional, **máx. 500 caracteres** com contador).
 - Editar e remover entradas.
 - Listagem com filtros (tipo, status, nota mínima, ano de término) e ordenação (data de término, nota, título, data de inclusão).
 - Componente de estrelas com meia estrela, acessível por teclado.
+- Adicionar e editar usam a mesma ficha (`<dialog>`), aberta pela busca ou pelo botão "Editar" da ficha do acervo. Remover pede confirmação na própria ficha (DEC-029).
+- A ficha mostra até três gêneros numa frase ("Ficção científica, drama e ação"). Filmes trazem os gêneros do TMDB; livros, a categoria do Google Books traduzida (DEC-030). Livros da Open Library ficam sem gênero.
+- A situação muda de nome conforme o tipo: "Quero ler" ou "Quero ver", "Lendo" ou "Vendo", "Lido" ou "Visto", "Abandonado".
 
 ### 3.4 Amigos
-- Lista de usuários cadastrados.
-- Página pública (para usuários logados) do acervo de cada pessoa: `/u/:username`.
-- Ninguém edita o acervo de outra pessoa (garantido por RLS, não só pela UI).
+- Em `/amigos`, busca por nome de usuário ("Adicionar amigo") e a lista "Seus amigos". Quem entrou não aparece em nenhuma das duas.
+- Adicionar pede dois cliques ("Adicionar" e "Confirmar") e vale na hora para os dois, sem aprovação da outra pessoa (DEC-032). Qualquer um dos dois pode desfazer.
+- Só o dono e os amigos leem o acervo e as estatísticas (garantido por RLS). Ninguém edita o acervo de outra pessoa.
+- Cada amigo aparece com quantos livros e filmes tem e uma prateleira com os 6 últimos itens (DEC-031).
+- `/u/:username` usa a mesma tela de "Meu acervo" (estante, ficha e índice), sem o botão "Editar". De quem não é amigo, mostra só o convite para adicionar. Com o próprio nome, vira o acervo editável.
 
 ### 3.5 Estatísticas (por usuário)
 - Total de itens, total de livros, total de filmes.
@@ -118,7 +128,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 ```
 
-Antes do `signUp`, a UI checa se o username está livre (`select` em `profiles`); a constraint `unique` é a garantia final (se falhar, o cadastro inteiro falha e a UI mostra "usuário já existe").
+Antes do `signUp`, a UI checa se o username está livre com `supabase.rpc('username_available', { p_username })` (ver 4.5). Não usar `select` em `profiles`: o visitante anônimo não lê a tabela por causa do RLS, e todo nome pareceria livre. A constraint `unique` é a garantia final (se falhar, o cadastro inteiro falha e a UI mostra "usuário já existe").
 
 ### 4.2 `items` (catálogo compartilhado)
 Cache dos dados vindos das APIs. Um mesmo livro/filme é salvo uma vez e referenciado por várias pessoas.
@@ -133,14 +143,14 @@ create table public.items (
   original_title text,
   creators      text[] not null default '{}',   -- autores (livro) ou diretores (filme)
   year          int,
-  cover_url     text,                           -- null = usar capa padrão
+  cover_url     text check (cover_url like 'https://%'), -- null = usar capa padrão
   genres        text[] not null default '{}',
   created_at    timestamptz not null default now(),
   unique (source, external_id)
 );
 ```
 
-Inserção via `upsert` com `onConflict: 'source,external_id'` ao adicionar ao acervo.
+Inserção ao adicionar ao acervo, em dois passos: `upsert` com `{ onConflict: 'source,external_id', ignoreDuplicates: true }` e depois `select` do `id` por `source` + `external_id`. Sem `ignoreDuplicates`, o upsert tentaria um `update`, que o RLS de `items` não permite.
 
 ### 4.3 `collection_entries` (acervo de cada usuário)
 
@@ -160,14 +170,16 @@ create table public.collection_entries (
   unique (user_id, item_id)
 );
 
-create index on public.collection_entries (user_id);
-create index on public.collection_entries (item_id);
+-- user_id já é coberto pelo índice do unique (user_id, item_id)
+create index collection_entries_item_id_idx on public.collection_entries (item_id);
 ```
 
 Trigger simples para manter `updated_at` em `before update`.
 
 ### 4.4 Políticas RLS
-Regra geral: **todo usuário logado lê tudo; cada um só escreve o que é seu.** Visitante anônimo não lê nada.
+Regra geral: **todo usuário logado lê perfis e catálogo; o acervo, só o dono e os amigos (DEC-032); cada um só escreve o que é seu.** Visitante anônimo não lê nada.
+
+Além do RLS, cada migração zera os privilégios de `anon` e `authenticated` e libera só o necessário (`revoke all` + `grant`). Em `profiles`, só a coluna `username` pode ser alterada (DEC-023).
 
 ```sql
 alter table public.profiles           enable row level security;
@@ -190,8 +202,13 @@ create policy "items: logados inserem"   on public.items
 -- sem update/delete pela API.
 
 -- collection_entries
-create policy "entries: logados leem"    on public.collection_entries
-  for select to authenticated using (true);
+-- 0003 criou "entries: logados leem"; a 0006 trocou por esta (DEC-032).
+create policy "entries: dono e amigos leem" on public.collection_entries
+  for select to authenticated
+  using ((select auth.uid()) = user_id or exists (
+    select 1 from public.friendships f
+    where (f.user_id = (select auth.uid()) and f.friend_id = collection_entries.user_id)
+       or (f.friend_id = (select auth.uid()) and f.user_id = collection_entries.user_id)));
 create policy "entries: dono insere"     on public.collection_entries
   for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "entries: dono atualiza"   on public.collection_entries
@@ -201,7 +218,43 @@ create policy "entries: dono remove"     on public.collection_entries
   for delete to authenticated using ((select auth.uid()) = user_id);
 ```
 
-### 4.5 Login por nome de usuário
+### 4.4.1 `friendships` (DEC-032)
+
+```sql
+create table public.friendships (
+  user_id     uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  friend_id   uuid not null references public.profiles(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (user_id, friend_id),
+  check (user_id <> friend_id)
+);
+-- o mesmo par não entra duas vezes, nem invertido
+create unique index on public.friendships (least(user_id, friend_id), greatest(user_id, friend_id));
+```
+
+Políticas: os dois lados leem (`auth.uid() in (user_id, friend_id)`), só se cria em nome próprio (`auth.uid() = user_id`), qualquer um dos dois desfaz. Sem `update`.
+
+### 4.5 Funções de nome de usuário
+
+Disponibilidade no cadastro (devolve só verdadeiro ou falso, DEC-017):
+
+```sql
+create or replace function public.username_available(p_username text)
+returns boolean
+language sql
+security definer set search_path = ''
+stable
+as $$
+  select not exists (
+    select 1 from public.profiles p where p.username = lower(p_username)
+  );
+$$;
+
+revoke all on function public.username_available(text) from public;
+grant execute on function public.username_available(text) to anon, authenticated;
+```
+
+Login por nome de usuário:
 
 ```sql
 create or replace function public.email_for_username(p_username text)
@@ -250,7 +303,7 @@ select
 from public.collection_entries e
 join public.items i on i.id = e.item_id
 where e.finished_on is not null
-group by e.user_id, year, i.type;
+group by e.user_id, extract(year from e.finished_on)::int, i.type;  -- não usar "year": seria items.year
 
 create view public.user_rating_distribution with (security_invoker = true) as
 select e.user_id, e.rating, count(*) as total
@@ -260,7 +313,7 @@ group by e.user_id, e.rating;
 ```
 
 ### 4.7 Tipos TypeScript
-Gerar com `npx supabase gen types typescript --project-id <id> > src/app/core/supabase/database.types.ts` após cada migração. Não editar esse arquivo à mão.
+Gerar com `npx supabase gen types --remote --schema public > src/app/core/supabase/database.types.ts` após cada migração. Não editar esse arquivo à mão.
 
 ## 5. Vercel Functions (proxy das APIs)
 
@@ -268,11 +321,17 @@ Ficam em `/api`, rodam no servidor da Vercel e leem as chaves de variáveis de a
 
 | Rota | Função | API externa |
 |---|---|---|
-| `GET /api/search/films?q=&year=&page=&lang=` | busca filmes | TMDB `/3/search/movie` |
-| `GET /api/films/:id` | detalhes (diretor, gêneros) | TMDB `/3/movie/{id}?append_to_response=credits` |
-| `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
+| `GET /api/search/films?q=&year=&page=&lang=` | busca filmes, já com diretor e gêneros | TMDB `/3/search/movie` e `/3/movie/{id}?append_to_response=credits` |
+| `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=&source=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
+| `GET /api/featured/films` | 14 filmes mais vistos da semana, com diretor | TMDB `/3/trending/movie/week` |
+| `GET /api/featured/books` | clássicos brasileiros da lista fixa | só Google Books, um pedido por livro |
 
-Regras:
+Regras (DEC-027):
+- A resposta é `{ source, page, hasMore, results }`; o erro é `{ error: código }`. Os tipos ficam em `src/app/shared/models/search-result.ts`, usado pelos dois lados.
+- Da segunda página em diante, a tela manda `source`, para a lista continuar na mesma API.
+- Livro sem capa no Google Books tenta a capa da Open Library pelo ISBN.
+- As categorias do Google Books vêm em inglês e são traduzidas em `api/_lib/book-genres.ts`; o que não é categoria da lista (ex.: "England") é descartado (DEC-030).
+- Os imports dentro de `/api` terminam em `.js`, e os testes ficam em `tests/api/`: todo arquivo em `/api` fora de `_lib` vira uma função na Vercel.
 - Respostas **normalizadas** para um formato único (`SearchResult`): `{ type, source, externalId, title, originalTitle, creators, year, coverUrl, genres }`.
 - Capas: TMDB `https://image.tmdb.org/t/p/w342{poster_path}`; Google Books `imageLinks.thumbnail` trocando `http:` por `https:`; Open Library `https://covers.openlibrary.org/b/id/{cover_i}-M.jpg`. Sem capa → `coverUrl: null`.
 - Validar parâmetros, limitar `q` (ex.: 100 caracteres), responder erros em JSON com status correto.
@@ -289,6 +348,8 @@ Regras:
 | `TMDB_API_TOKEN` (token de leitura v4 / Bearer) | Vercel (Functions) | **Não** |
 | `GOOGLE_BOOKS_API_KEY` | Vercel (Functions) | **Não** |
 
+No computador, as chaves do TMDB e do Google Books ficam no `.env.local`, com os nomes da tabela acima. Não há arquivo de modelo (DEC-029).
+
 Nunca usar a `service_role`/secret key no front nem commitá-la. `.env*` no `.gitignore`.
 
 ## 7. Estrutura de pastas
@@ -298,40 +359,53 @@ acervobox/
 ├── CLAUDE.md
 ├── DECISOES.md
 ├── README.md
+├── vercel.json
 ├── api/                          # Vercel Functions
-│   ├── _lib/                     # normalização, validação, http helpers
-│   ├── search/
+│   ├── _lib/                     # http, tmdb, google-books, open-library
+│   ├── featured/                 # faixas antes da busca
 │   │   ├── films.ts
 │   │   └── books.ts
-│   └── films/
-│       └── [id].ts
+│   └── search/
+│       ├── films.ts
+│       └── books.ts
+├── scripts/                      # npm start: sobe /api e Angular juntos
+├── tests/
+│   └── api/                      # testes das funções (npm run test:api)
 ├── supabase/
-│   └── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
+│   ├── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
+│   └── tests/                    # schema.test.mjs (npm run test:db)
 ├── public/
 │   └── assets/
-│       └── capa-padrao.svg
+│       ├── capa-padrao.svg
+│       └── logo/
 ├── src/
 │   ├── environments/
+│   ├── testing/                  # Supabase simulado, acervo de exemplo e <dialog> para o jsdom
 │   └── app/
 │       ├── app.config.ts
 │       ├── app.routes.ts
 │       ├── core/
-│       │   ├── supabase/         # client, database.types.ts
+│       │   ├── layout/           # shell: menu e rodapé das telas com login
+│       │   ├── supabase/         # supabase.ts (client), session-storage.ts, database.types.ts
 │       │   ├── auth/             # auth.service.ts, auth.guard.ts
+│       │   ├── theme/            # theme.service.ts (claro/escuro)
+│       │   ├── collection/       # collection.service.ts (acervo de quem entrou e leitura dos outros)
+│       │   ├── users/            # users.service.ts (busca por nome, amizades, totais e últimos itens)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
-│       │   ├── components/       # star-rating, cover-image, empty-state
+│       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle, confirm-button
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
-│           ├── auth/             # login, cadastro, esqueci-senha
+│           ├── auth/             # login, cadastro, layout e biblioteca-3d/
 │           ├── search/           # busca + filtros
-│           ├── collection/       # meu acervo, formulário de entrada
+│           ├── collection/       # meu acervo, estante, ficha e entry-dialog/ (adicionar e editar)
 │           ├── users/            # lista de amigos, perfil /u/:username
 │           └── stats/            # componentes de estatística
 └── .github/
     └── workflows/
-        └── supabase-ping.yml     # ping semanal (evita pausa do Supabase)
+        ├── ci.yml                # lint, testes e build
+        └── supabase-ping.yml     # ping 2x por semana (evita pausa do Supabase)
 ```
 
 ## 8. Rotas do front
@@ -340,6 +414,8 @@ acervobox/
 |---|---|---|
 | `/entrar` | Login (e-mail ou usuário) | Não |
 | `/cadastro` | Cadastro | Não |
+| `/esqueci-senha` | Pedir redefinição de senha (só depois do SMTP, DEC-025) | Não |
+| `/redefinir-senha` | Criar nova senha pelo link do e-mail (só depois do SMTP, DEC-025) | Não |
 | `/buscar` | Busca de livros/filmes | Sim |
 | `/acervo` | Meu acervo + exportar CSV | Sim |
 | `/amigos` | Lista de usuários | Sim |
@@ -349,72 +425,105 @@ Rotas com `loadComponent` (lazy). Sem sessão → redireciona para `/entrar`.
 
 ## 9. Plano de implementação
 
-Marque `[x]` conforme avançar. Faça uma fase por vez e confirme que funciona antes de seguir.
+Marque `[x]` conforme avançar. Faça uma etapa por vez e confirme que funciona antes de seguir. O trabalho é feito direto na `develop` (DEC-020).
 
-### Fase 0 — Preparação
-- [ ] Criar repositório no GitHub e commitar `CLAUDE.md` e `DECISOES.md`
-- [ ] Criar projeto Angular (`ng new acervobox --style=scss --routing --ssr=false`), standalone, TS estrito
-- [ ] Criar projeto no Supabase (região mais próxima, ex.: São Paulo `sa-east-1`)
-- [ ] Criar conta/chave no TMDB e chave da Google Books API
-- [ ] Conectar o repositório à Vercel; configurar variáveis de ambiente
-- [ ] Instalar `@supabase/supabase-js` e a Supabase CLI (dev dependency)
-- [ ] Criar `public/assets/capa-padrao.svg`
+As referências visuais ficam **fora do repositório**, na pasta acima dele: `../login-3d/` (entrar e cadastro) e o projeto "AcervoBox — Livros e Filmes" no Google Stitch (demais telas). Servem de base, não de cópia literal.
 
-### Fase 1 — Banco de dados
-- [ ] Migração `profiles` + trigger `handle_new_user`
-- [ ] Migração `items`
-- [ ] Migração `collection_entries` + trigger `updated_at`
-- [ ] Políticas RLS das três tabelas
-- [ ] Função `email_for_username`
-- [ ] Views de estatísticas
-- [ ] Gerar `database.types.ts`
-- [ ] Testar RLS no SQL Editor com dois usuários (um não consegue alterar o do outro)
+### Etapa 0 — Documentação
+- [x] Criar repositório no GitHub com `main` e `develop`
+- [x] `CLAUDE.md` revisado e `DECISOES.md` criado
 
-### Fase 2 — Autenticação
-- [ ] `SupabaseClient` como provider/serviço único
-- [ ] `AuthService` com signals (`session`, `user`, `profile`)
-- [ ] Tela de cadastro (usuário, e-mail, senha) com validação e checagem de username livre
-- [ ] Tela de login aceitando e-mail ou username
-- [ ] Logout e `authGuard`
-- [ ] Configurar no Supabase: confirmação de e-mail e SMTP (ver DEC-015)
+### Etapa 1 — Base do projeto
+- [x] Criar projeto Angular (SCSS, rotas, sem SSR), standalone, TS estrito
+- [x] Configurar lint, testes e `.gitignore` (incluindo `.env*`)
+- [x] CI no GitHub Actions: lint, testes e build
+- [x] `vercel.json` com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
+- [ ] Conectar o repositório à Vercel
 
-### Fase 3 — Busca
-- [ ] `api/_lib`: normalização para `SearchResult`, validação, erros
-- [ ] `api/search/films.ts` (TMDB)
-- [ ] `api/films/[id].ts` (diretor e gêneros)
-- [ ] `api/search/books.ts` (Google Books + fallback Open Library)
-- [ ] `SearchApiService` no Angular
-- [ ] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
-- [ ] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
-- [ ] Marcar resultados que já estão no acervo
+### Etapa 2 — Base visual
+- [x] Tokens de cor (claro e escuro) e fontes Libre Caslon Text, Literata e Courier Prime, baseados no style guide do Stitch (DEC-022)
+- [x] `ThemeService` e script que aplica o tema antes de o Angular subir
+- [x] Logo, favicon e `public/assets/capa-padrao.svg`
+- [x] Layout com menu e rodapé (texto de atribuição do TMDB)
+- [x] Tela "Meu acervo" com estante, ficha e índice, usando dados de exemplo (`sample-entries.ts`)
 
-### Fase 4 — Acervo
-- [ ] `StarRatingComponent` (0–5, meia estrela, teclado, `ControlValueAccessor` ou `model()`)
-- [ ] Formulário de entrada: status, data de término, nota, opinião (contador 0/500)
-- [ ] Adicionar: upsert em `items` + insert em `collection_entries`
-- [ ] Editar e remover
-- [ ] Tela "Meu acervo" com filtros e ordenação
+### Etapa 3 — Banco de dados
+- [x] Criar projeto no Supabase (São Paulo, `sa-east-1`) e instalar a CLI (dev dependency)
+- [x] Migração `profiles` + trigger `handle_new_user`
+- [x] Migração `items`
+- [x] Migração `collection_entries` + trigger `updated_at`
+- [x] Políticas RLS das três tabelas
+- [x] Funções `username_available` e `email_for_username`
+- [x] Views de estatísticas
+- [x] Testar RLS com dois usuários e como anônimo, em Postgres em memória (`npm run test:db`)
+- [x] Aplicar as migrações no Supabase (`npm run db:push`)
+- [x] Gerar `database.types.ts`
+- [x] Conferir no Supabase real que o visitante não lê as tabelas
 
-### Fase 5 — Amigos
-- [ ] Tela `/amigos` com lista de perfis
-- [ ] Tela `/u/:username` com acervo (somente leitura quando não é o dono)
+### Etapa 4 — Entrar e cadastro, visual
+- [x] Portar os módulos da cena para TypeScript estrito
+- [x] Refazer o livro: lombada que deita, miolo que se divide folha a folha e papel que curva (DEC-024)
+- [x] `dispose()` liberando também geometrias, materiais e texturas
+- [x] `AuthSceneComponent` com import dinâmico (Three.js fora do bundle inicial)
+- [x] `AuthLayoutComponent` compartilhado; a cena não é remontada ao trocar de tela
+- [x] Telas `/entrar` e `/cadastro` com validação dos campos (o envio entra na etapa 5)
+- [x] Conferir desktop, celular, temas e `prefers-reduced-motion`
 
-### Fase 6 — Estatísticas
+### Etapa 5 — Autenticação
+- [x] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
+- [x] Cadastro com checagem de username livre e recusa de e-mail repetido
+- [x] Login por e-mail ou username
+- [x] "Manter conectado" (DEC-026)
+- [x] Logout, `authGuard` e `guestGuard`
+- [ ] No painel do Supabase: desligar a confirmação de e-mail e exigir senha de 8 caracteres (DEC-025)
+- [ ] Conferir no Supabase real: cadastro, e-mail repetido, login e RLS com duas contas
+
+### Etapa 6 — Busca
+- [ ] Criar as chaves do TMDB e do Google Books e configurá-las na Vercel
+- [x] `api/_lib`: normalização para `SearchResult`, validação, erros
+- [x] `api/search/films.ts` (TMDB, já com diretor e gêneros)
+- [x] `api/search/books.ts` (Google Books + fallback Open Library)
+- [x] `npm start` roda `/api` junto com o Angular no ambiente local
+- [x] `SearchApiService` no Angular
+- [x] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
+- [x] Logo do TMDB no rodapé, junto do texto de atribuição
+- [x] Faixas antes da busca: filmes da semana e clássicos brasileiros (DEC-028)
+- [x] Conferir filmes e Google Books com as chaves reais no computador
+- [ ] Conferir as funções na Vercel
+- [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
+
+### Etapa 7 — Acervo
+- [x] `RatingInputComponent` (0–5, meia estrela, teclado, `ControlValueAccessor`)
+- [x] Ficha de entrada: situação, data de término, nota, opinião (contador 0/500)
+- [x] Adicionar: gravar em `items` (ver 4.2) + insert em `collection_entries`
+- [x] Editar e remover
+- [x] Tela "Meu acervo" com dados do Supabase no lugar dos de exemplo, e filtros de situação, nota mínima e ano
+- [x] Marcar na busca os resultados que já estão no acervo
+- [ ] Conferir no Supabase real: adicionar, editar e remover com uma conta de verdade
+
+### Etapa 8 — Amigos
+- [x] Tela `/amigos` com busca por nome e lista só dos amigos
+- [x] Tabela `friendships` e acervo lido só pelo dono e pelos amigos (DEC-032)
+- [x] Tela `/u/:username` com acervo (somente leitura quando não é o dono; fechado para quem não é amigo)
+- [ ] Aplicar a migração 0006 (`npm run db:push`) e gerar de novo o `database.types.ts`
+- [ ] Conferir no Supabase real com duas contas
+
+### Etapa 9 — Estatísticas
 - [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
 - [ ] Cards de totais e médias
 - [ ] Gráfico simples de itens por ano e distribuição de notas (decidir lib e registrar)
 
-### Fase 7 — Exportação CSV
+### Etapa 10 — Exportação CSV
 - [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
 - [ ] Botão "Exportar CSV" em `/acervo`
 - [ ] Testes unitários do gerador de CSV
 
-### Fase 8 — Deploy e manutenção
-- [ ] Deploy na Vercel com rewrite de SPA (todas as rotas → `index.html`, exceto `/api`)
-- [ ] Workflow `supabase-ping.yml` semanal (GitHub Actions) fazendo uma consulta leve
-- [ ] Revisar Auth: URL do site e redirect URLs no Supabase
+### Etapa 11 — Lançamento
+- [ ] Avaliar SMTP próprio e redefinição de senha, com a URL do site e as redirect URLs no Supabase (DEC-025)
+- [ ] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve
+- [ ] Revisão de acessibilidade, desempenho e segurança
 - [ ] README com prints, stack e como rodar localmente
-- [ ] Convidar os amigos
+- [ ] PR de `develop` para `main` e convite aos amigos
 
 ## 10. Convenções
 
@@ -427,23 +536,38 @@ Marque `[x]` conforme avançar. Faça uma fase por vez e confirme que funciona a
 - Datas: armazenar `date`/`timestamptz`; exibir em `pt-BR` (`registerLocaleData` + `LOCALE_ID`).
 - Nota: tratar como `number | null`; exibir com vírgula (`4,5`).
 
+### Visual (DEC-022)
+- Cores só pelos tokens de `src/styles.scss`, com os dois temas conferidos.
+- Libre Caslon Text nos títulos, Literata no texto e na interface, Courier Prime **só** no número da ficha.
+- Sem texto em caixa alta, sem etiquetas coloridas de tipo e sem `A · B · C`: usar frases ("Filme de Orson Welles, 1941").
+- A cor de encadernação do item (`bindingFor`) é a mesma na estante, na capa e no índice.
+
+### Cena 3D (DEC-024)
+- O livro tem a geometria em `book-shape.ts` (cálculo puro, com testes) e as malhas em `book.ts`.
+- Movimento sempre em função do tempo, nunca por quadro.
+- Textura, material ou malha nova precisa estar na cena, para o `dispose()` liberar.
+- A página escondida do livro é surpresa: sem dica na interface e sem explicação no README.
+
 ### Banco
 - Toda alteração de schema vira um arquivo novo em `supabase/migrations/` (nunca editar migração já aplicada).
 - Toda tabela nova nasce com RLS habilitado e políticas explícitas.
+- Mudança no banco exige teste em `supabase/tests/`, e `npm run test:db` deve passar antes do `db:push`.
 - Funções `security definer` sempre com `set search_path = ''`.
 
 ### Git
 - Commits no padrão Conventional Commits em português: `feat: busca de filmes`, `fix: capa padrão quando imagem falha`, `docs: atualiza DECISOES`.
-- Branch por fase/funcionalidade (`feat/busca`), PR para `main`.
+- `main` guarda as versões prontas; `develop` é a branch de trabalho. Há um só desenvolvedor, então as etapas são commitadas direto na `develop`, sem branch por etapa. Versão pronta: `develop` vai para a `main` (DEC-020).
+- **O versionamento é feito pelo dono do projeto.** O Claude não faz commit, push, branch nem PR sem pedido explícito: edita os arquivos e, no fim da etapa, sugere a mensagem de commit.
 
 ### Qualidade
 - Testes unitários com o runner padrão do Angular CLI para utilitários e serviços (CSV, normalização, validação de nota).
+- Mudança em `/api` exige teste em `tests/api/` (`npm run test:api`).
 - `ng lint` e build sem erros antes de cada commit.
 - Acessibilidade: labels em todos os campos, foco visível, contraste adequado, `alt` nas capas.
 
 ## 11. Limitações conhecidas do plano gratuito
 
-- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping semanal evita isso.
-- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, configure um SMTP próprio gratuito ou desative a confirmação de e-mail. Ver DEC-015.
+- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping roda 2 vezes por semana para evitar isso (semanal ficaria no limite). Em repositório público, o GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
+- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, é preciso um SMTP próprio. Por isso a confirmação fica desligada (DEC-025).
 - Vercel Hobby: uso pessoal/não comercial, limites de execução das Functions suficientes para o projeto.
 - TMDB exige atribuição: mostrar "Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB" e o logo no rodapé.

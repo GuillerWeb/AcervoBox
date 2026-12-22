@@ -1,0 +1,60 @@
+import { Injectable } from '@angular/core';
+import { ItemType } from '../../shared/models/collection-entry';
+import { ItemSource, SearchErrorCode, SearchPage } from '../../shared/models/search-result';
+
+export interface SearchQuery {
+  type: ItemType;
+  text: string;
+  /** Só para livros. */
+  title: string;
+  author: string;
+  isbn: string;
+  /** Só para filmes. */
+  year: string;
+  lang: string;
+  page: number;
+  /** Fonte da página anterior, para a seguinte continuar nela. */
+  source: ItemSource | null;
+}
+
+export class SearchError extends Error {
+  constructor(readonly code: SearchErrorCode) {
+    super(code);
+  }
+}
+
+const PATHS: Record<ItemType, string> = { book: 'books', film: 'films' };
+
+/** Consulta as funções de /api, que guardam as chaves do TMDB e do Google Books. */
+@Injectable({ providedIn: 'root' })
+export class SearchApiService {
+  search(query: SearchQuery, signal?: AbortSignal): Promise<SearchPage> {
+    const { type, text, title, author, isbn, year, lang, page, source } = query;
+    const fields =
+      type === 'book'
+        ? { q: text, title, author, isbn, lang, page: String(page), source: source ?? '' }
+        : { q: text, year, lang, page: String(page) };
+    const params = new URLSearchParams(Object.entries(fields).filter(([, value]) => value));
+    return this.get(`/api/search/${PATHS[type]}?${params}`, signal);
+  }
+
+  /** Filmes da semana ou clássicos brasileiros, mostrados antes da pessoa buscar. */
+  featured(type: ItemType, signal?: AbortSignal): Promise<SearchPage> {
+    return this.get(`/api/featured/${PATHS[type]}`, signal);
+  }
+
+  private async get(url: string, signal?: AbortSignal): Promise<SearchPage> {
+    let response: Response;
+    let body: SearchPage | { error?: SearchErrorCode };
+    try {
+      response = await fetch(url, { signal });
+      body = await response.json();
+    } catch {
+      throw new SearchError('upstream');
+    }
+    if (!response.ok || !('results' in body)) {
+      throw new SearchError(('error' in body && body.error) || 'upstream');
+    }
+    return body;
+  }
+}

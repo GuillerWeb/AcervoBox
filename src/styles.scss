@@ -1,0 +1,193 @@
+@use '@fontsource/libre-caslon-text/latin-400.css' as caslon;
+@use '@fontsource/libre-caslon-text/latin-ext-400.css' as caslon-ext;
+@use '@fontsource-variable/literata/wght.css' as literata;
+@use '@fontsource-variable/literata/wght-italic.css' as literata-italic;
+@use '@fontsource/courier-prime/latin-400.css' as courier;
+
+:root {
+  --paper: #f4efe4;
+  --card: #fbf8f1;
+  --ink: #1f1b16;
+  --ink-soft: #5e564b;
+  --line: #cfc5b3;
+  --line-strong: #8a7f6e;
+  --wine: #7a1f2b;
+  --ribbon: #7a1f2b;
+  --star: #7a1f2b;
+  --on-wine: #fbf3e6;
+  --brass: #b08a3e;
+  --wood: #33231a;
+  --board: #5c3d27;
+  --board-edge: #7d5839;
+
+  --font-title: 'Libre Caslon Text', Georgia, serif;
+  --font-body: 'Literata Variable', Georgia, serif;
+  --font-typed: 'Courier Prime', 'Courier New', monospace;
+
+  --page: 1200px;
+  --gutter: clamp(16px, 4vw, 40px);
+
+  color-scheme: light;
+}
+
+:root.t-dark {
+  --paper: #1c2521;
+  --card: #26312c;
+  --ink: #f0e9da;
+  --ink-soft: #b4b5a6;
+  --line: #3e4b44;
+  --line-strong: #84917f;
+  --wine: #eba3a9;
+  --ribbon: #b5394a;
+  --star: #d9b566;
+  --on-wine: #2a1013;
+  --brass: #c9a357;
+  --wood: #17110d;
+  --board: #3f2a1b;
+  --board-edge: #5e412a;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.125rem, 1.7rem + 1.8vw, 3rem);
+  letter-spacing: -0.015em;
+}
+
+a {
+  color: var(--wine);
+  text-underline-offset: 0.2em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--wine);
+  color: var(--on-wine);
+}
+
+.page {
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Encadernações: a mesma cor aparece na lombada, na capa e no índice. */
+.binding-wine {
+  --cloth: #6e1c27;
+  --cloth-ink: #f3e3c2;
+}
+.binding-green {
+  --cloth: #2f4a3c;
+  --cloth-ink: #f0e4c6;
+}
+.binding-navy {
+  --cloth: #263650;
+  --cloth-ink: #efe4ca;
+}
+.binding-brown {
+  --cloth: #6b4226;
+  --cloth-ink: #f6e7c8;
+}
+.binding-ochre {
+  --cloth: #86611f;
+  --cloth-ink: #fff4d9;
+}
+.binding-vellum {
+  --cloth: #dfd0ad;
+  --cloth-ink: #3a2a1a;
+}
+.binding-reel {
+  --cloth: #201d1c;
+  --cloth-ink: #efe6d3;
+}
+.binding-reel-wine {
+  --cloth: #43161d;
+  --cloth-ink: #f3e3d0;
+}
+.binding-reel-blue {
+  --cloth: #1f2b38;
+  --cloth-ink: #e9e6da;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.simple {
+  padding-top: 56px;
+
+  p {
+    margin-top: 16px;
+    color: var(--ink-soft);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,192 @@
+@if (entries().length) {
+  <app-shelf
+    [entries]="visible()"
+    [selectedId]="selected()?.id ?? null"
+    (picked)="choose($event)"
+  />
+}
+
+<div class="page">
+  <header>
+    @if (!own()) {
+      <a class="back" routerLink="/amigos">Amigos</a>
+    }
+    <h1>{{ heading() }}</h1>
+    @if (entries().length) {
+      <p>{{ summary() }}.</p>
+    }
+    @if (isFriend()) {
+      <app-confirm-button
+        class="unfriend"
+        label="Desfazer amizade"
+        [question]="'Desfazer a amizade com ' + username() + '?'"
+        confirmLabel="Desfazer"
+        busyLabel="Desfazendo…"
+        [quiet]="true"
+        [busy]="friendBusy()"
+        (confirmed)="toggleFriend()"
+      />
+    }
+    @if (friendFailed()) {
+      <p class="error" role="alert">Não deu para salvar a amizade. Tente de novo.</p>
+    }
+  </header>
+
+  <p class="sr-only" role="status">{{ announcement() }}</p>
+
+  @if (stranger(); as person) {
+    <div class="state empty">
+      <p>
+        Você e {{ person.username }} ainda não são amigos. Depois de adicionar, os dois veem o
+        acervo um do outro.
+      </p>
+      <app-confirm-button
+        label="Adicionar aos amigos"
+        [question]="'Adicionar ' + person.username + ' aos seus amigos?'"
+        confirmLabel="Confirmar"
+        busyLabel="Adicionando…"
+        [busy]="friendBusy()"
+        (confirmed)="toggleFriend()"
+      />
+    </div>
+  } @else if (notFound()) {
+    <div class="state empty">
+      <p>Ninguém usa o nome {{ username() }} no AcervoBox.</p>
+      <a routerLink="/amigos">Ver a lista de amigos</a>
+    </div>
+  } @else if (failed()) {
+    <div class="state">
+      <p>Não deu para abrir {{ own() ? 'o seu acervo' : 'este acervo' }}. Confira sua conexão.</p>
+      <button type="button" (click)="retry()">Tentar de novo</button>
+    </div>
+  } @else if (isLoading() && !entries().length) {
+    <p class="state">Abrindo {{ own() ? 'seu acervo' : 'o acervo' }}…</p>
+  } @else if (!entries().length && !own()) {
+    <div class="state empty">
+      <p>{{ username() }} ainda não guardou nenhum livro nem filme.</p>
+      <a routerLink="/amigos">Ver outros amigos</a>
+    </div>
+  } @else if (!entries().length) {
+    <div class="state empty">
+      <p>Seu acervo está vazio. Comece por um livro que você leu ou um filme que você viu.</p>
+      <a routerLink="/buscar">Buscar livros e filmes</a>
+    </div>
+  } @else {
+    <div class="columns">
+      <div class="card" #card>
+        @if (selected(); as entry) {
+          <app-entry-card [entry]="entry" [editable]="own()" (edit)="edit(entry)" />
+        }
+      </div>
+
+      <section aria-label="Índice do acervo">
+        <div class="controls">
+          <fieldset>
+            <legend class="sr-only">Mostrar</legend>
+            @for (option of typeOptions; track option.value) {
+              <label>
+                <input
+                  type="radio"
+                  name="tipo"
+                  [value]="option.value"
+                  [checked]="filters().type === option.value"
+                  (change)="setFilter('type', option.value)"
+                />
+                <span>{{ option.label }}</span>
+              </label>
+            }
+          </fieldset>
+          <label class="pick">
+            <span>Ordenar por</span>
+            <select (change)="changeSort($event)">
+              @for (option of sortOptions; track option.value) {
+                <option [value]="option.value" [selected]="sort() === option.value">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="filters">
+          <label class="pick">
+            <span class="sr-only">Situação</span>
+            <select (change)="setStatus($event)">
+              @for (option of statusOptions(); track option.value) {
+                <option [value]="option.value" [selected]="filters().status === option.value">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="pick">
+            <span class="sr-only">Nota mínima</span>
+            <select (change)="setMinRating($event)">
+              @for (option of ratingOptions; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="(filters().minRating?.toString() ?? '') === option.value"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="pick">
+            <span class="sr-only">Ano de término</span>
+            <select (change)="setFilter('year', selectValue($event))">
+              <option value="all" [selected]="filters().year === 'all'">Qualquer ano</option>
+              @for (year of years(); track year) {
+                <option [value]="year" [selected]="filters().year === year">
+                  Terminados em {{ year }}
+                </option>
+              }
+              <option value="none" [selected]="filters().year === 'none'">Sem data</option>
+            </select>
+          </label>
+          @if (hasFilters()) {
+            <button type="button" class="clear" (click)="clearFilters()">Limpar filtros</button>
+          }
+        </div>
+
+        @if (rows().length) {
+          <ol>
+            @for (row of rows(); track row.entry.id) {
+              <li>
+                <button
+                  type="button"
+                  [class]="row.binding"
+                  [attr.aria-pressed]="row.entry.id === selected()?.id"
+                  (click)="chooseFromList(row.entry.id)"
+                >
+                  <span class="title">{{ row.entry.title }}</span>
+                  <span class="by">{{ row.description }}</span>
+                  <span class="rating">
+                    @if (row.entry.rating !== null) {
+                      <app-rating-stars [rating]="row.entry.rating" />
+                    } @else {
+                      Sem nota
+                    }
+                  </span>
+                  <span class="date">
+                    @if (row.entry.finishedOn) {
+                      {{ row.entry.finishedOn | date: 'dd/MM/yyyy' }}
+                    } @else {
+                      {{ row.when }}
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="none">Nada no acervo com esses filtros.</p>
+        }
+      </section>
+    </div>
+  }
+</div>
+
+@if (editing(); as target) {
+  <app-entry-dialog [target]="target" (closed)="finishEditing(target.entry, $event)" />
+}

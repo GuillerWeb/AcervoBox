@@ -1,0 +1,85 @@
+<dialog #dialog aria-labelledby="entry-dialog-title" (close)="onClose()">
+  @let current = item();
+  <form novalidate [formGroup]="form" (ngSubmit)="save()">
+    <header>
+      <app-cover-image [url]="current.coverUrl" [title]="current.title" [type]="current.type" />
+      <div>
+        <h2 id="entry-dialog-title">{{ current.title }}</h2>
+        <p class="by">{{ description() }}</p>
+        @if (genres()) {
+          <p class="genres">{{ genres() }}</p>
+        }
+      </div>
+    </header>
+
+    <div class="fields">
+      <div class="field">
+        <label for="entry-status">Situação</label>
+        <select id="entry-status" formControlName="status">
+          <option value="">Sem situação</option>
+          @for (option of statusOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="entry-finished">Data de término</label>
+        <div class="date">
+          <input
+            id="entry-finished"
+            type="date"
+            formControlName="finishedOn"
+            [max]="today"
+            [attr.aria-invalid]="dateInvalid() || null"
+            [attr.aria-describedby]="dateInvalid() ? 'entry-finished-error' : null"
+            (change)="dateInvalid.set(false)"
+          />
+          <button type="button" class="link" (click)="setToday()">Hoje</button>
+        </div>
+        @if (dateInvalid()) {
+          <p class="field-error" id="entry-finished-error">A data não pode ser depois de hoje.</p>
+        }
+      </div>
+
+      <div class="field wide">
+        <span class="label" id="entry-rating-label">Nota</span>
+        <app-rating-input formControlName="rating" labelledBy="entry-rating-label" />
+      </div>
+
+      <div class="field wide">
+        <label for="entry-opinion">Opinião</label>
+        <textarea
+          id="entry-opinion"
+          rows="4"
+          formControlName="opinion"
+          [maxlength]="opinionMax"
+          aria-describedby="entry-opinion-count"
+        ></textarea>
+        <p class="count" id="entry-opinion-count">
+          {{ opinionLength() }} de {{ opinionMax }} caracteres
+        </p>
+      </div>
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <footer>
+      @if (isEdit()) {
+        <button type="button" class="remove" [disabled]="saving()" (click)="remove()">
+          {{ confirmingRemoval() ? 'Confirmar remoção' : 'Remover do acervo' }}
+        </button>
+      }
+      <button type="button" class="secondary" (click)="cancel()">Cancelar</button>
+      <button type="submit" class="primary" [disabled]="saving()">
+        @if (saving()) {
+          Salvando…
+        } @else {
+          {{ isEdit() ? 'Salvar' : 'Adicionar ao acervo' }}
+        }
+      </button>
+    </footer>
+  </form>
+</dialog>

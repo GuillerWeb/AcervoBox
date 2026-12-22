@@ -1,0 +1,45 @@
+<a class="skip" href="#conteudo" (click)="skipToContent($event, content)">Pular para o conteúdo</a>
+
+<header>
+  <div class="page bar">
+    <a class="brand" routerLink="/acervo" aria-label="AcervoBox, ir para o meu acervo">
+      <img src="assets/logo/logo-simbolo.png" alt="" width="37" height="36" />
+      <span>AcervoBox</span>
+    </a>
+
+    <nav aria-label="Principal">
+      @for (link of links; track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [class.within]="link.path === '/amigos' && onFriendPage()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>
+          {{ link.label }}
+        </a>
+      }
+    </nav>
+
+    <app-theme-toggle />
+
+    <div class="account">
+      @if (auth.profile(); as profile) {
+        <span class="username">{{ profile.username }}</span>
+      }
+      <button type="button" (click)="auth.signOut()">Sair</button>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo" tabindex="-1" #content>
+  <router-outlet />
+</main>
+
+<footer>
+  <div class="page credits">
+    <img src="assets/logo/tmdb.svg" alt="TMDB" width="108" height="14" />
+    <p>Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.</p>
+    <p>Os livros vêm do Google Books e da Open Library.</p>
+  </div>
+</footer>

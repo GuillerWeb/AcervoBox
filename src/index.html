@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>AcervoBox</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Acervo pessoal de livros e filmes entre amigos." />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script>
+      // Aplica o tema salvo antes de o Angular subir, para a tela não piscar.
+      try {
+        if (localStorage.getItem('acervobox-tema') === 'escuro')
+          document.documentElement.classList.add('t-dark');
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

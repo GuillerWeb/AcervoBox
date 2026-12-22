@@ -1,0 +1,34 @@
+<div class="scroller">
+  <div
+    class="row"
+    role="listbox"
+    aria-label="Estante"
+    aria-orientation="horizontal"
+    tabindex="-1"
+    (keydown)="onKeydown($event)"
+  >
+    @for (group of groups(); track group.label) {
+      <div class="group" role="group" [attr.aria-label]="group.label">
+        <div class="spines" role="presentation">
+          @for (spine of group.spines; track spine.entry.id) {
+            <button
+              type="button"
+              role="option"
+              class="spine"
+              [class]="spine.binding.className"
+              [class.film]="spine.entry.type === 'film'"
+              [style.height.%]="spine.binding.height * 100"
+              [attr.data-entry]="spine.entry.id"
+              [attr.aria-selected]="spine.entry.id === selectedId()"
+              [tabindex]="spine.entry.id === selectedId() ? 0 : -1"
+              (click)="picked.emit(spine.entry.id)"
+            >
+              <span>{{ spine.entry.title }}</span>
+            </button>
+          }
+        </div>
+        <span class="plate" aria-hidden="true">{{ group.label }}</span>
+      </div>
+    }
+  </div>
+</div>

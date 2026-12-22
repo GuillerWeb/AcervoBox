@@ -1,0 +1,191 @@
+<div class="page">
+  <h1>Buscar</h1>
+
+  <form role="search" novalidate [formGroup]="form" (ngSubmit)="submit()">
+    <fieldset>
+      <legend class="sr-only">O que buscar</legend>
+      @for (option of typeOptions; track option.value) {
+        <label>
+          <input
+            type="radio"
+            name="tipo"
+            [value]="option.value"
+            [checked]="query().type === option.value"
+            (change)="changeType(option.value)"
+          />
+          <span>{{ option.label }}</span>
+        </label>
+      }
+    </fieldset>
+
+    <div class="main">
+      <label class="sr-only" for="text">
+        {{ query().type === 'book' ? 'Título, autor ou assunto' : 'Título do filme' }}
+      </label>
+      <input
+        #textInput
+        id="text"
+        type="search"
+        formControlName="text"
+        maxlength="100"
+        [placeholder]="query().type === 'book' ? 'Título, autor ou assunto' : 'Título do filme'"
+        (input)="emptySubmit.set(false)"
+      />
+      <button class="submit" type="submit">Buscar</button>
+    </div>
+
+    <details [open]="hasFilters()">
+      <summary>Filtros</summary>
+      <div class="filters">
+        @if (query().type === 'book') {
+          <div>
+            <label for="title">Título</label>
+            <input id="title" formControlName="title" maxlength="100" />
+          </div>
+          <div>
+            <label for="author">Autor</label>
+            <input id="author" formControlName="author" maxlength="100" />
+          </div>
+          <div>
+            <label for="isbn">ISBN</label>
+            <input id="isbn" formControlName="isbn" inputmode="numeric" maxlength="20" />
+          </div>
+        } @else {
+          <div>
+            <label for="year">Ano de lançamento</label>
+            <input id="year" formControlName="year" inputmode="numeric" maxlength="4" />
+          </div>
+        }
+        <div>
+          <label for="lang">{{
+            query().type === 'book' ? 'Idioma do livro' : 'Idioma dos resultados'
+          }}</label>
+          <select id="lang" formControlName="lang">
+            <option value="">
+              {{ query().type === 'book' ? 'Qualquer idioma' : 'Português do Brasil' }}
+            </option>
+            @for (language of languages; track language.value) {
+              @if (query().type === 'book' || language.value !== 'pt') {
+                <option [value]="language.value">{{ language.label }}</option>
+              }
+            }
+          </select>
+        </div>
+      </div>
+    </details>
+  </form>
+
+  <section
+    class="results"
+    aria-label="Resultados"
+    tabindex="-1"
+    #resultsTop
+    [attr.aria-busy]="search.isLoading()"
+  >
+    <div class="status" role="status">
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      } @else if (!searching()) {
+        <p>
+          {{
+            query().type === 'book'
+              ? 'Procure um livro pelo título, pelo autor ou pelo ISBN.'
+              : 'Procure um filme pelo título em português ou original.'
+          }}
+        </p>
+      } @else if (search.isLoading()) {
+        <p>Procurando…</p>
+      } @else if (page() && rows().length === 0) {
+        <p>
+          Nada encontrado.
+          {{
+            hasFilters() ? 'Tente com menos filtros.' : 'Confira a escrita ou tente outro título.'
+          }}
+        </p>
+      } @else if (page()?.source === 'open_library') {
+        <p>Resultados da Open Library.</p>
+      } @else if (page()) {
+        <p class="sr-only">{{ rows().length }} resultados nesta página.</p>
+      }
+    </div>
+
+    @if (!searching()) {
+      <section class="featured" aria-labelledby="featured-title">
+        <h2 id="featured-title">
+          {{
+            query().type === 'film'
+              ? 'Filmes mais vistos da semana'
+              : 'Clássicos da literatura brasileira'
+          }}
+        </h2>
+        @if (featuredError()) {
+          <p class="featured-note">{{ featuredError() }}</p>
+        } @else if (featured.isLoading()) {
+          <p class="featured-note">Carregando…</p>
+        } @else {
+          <ul class="strip">
+            @for (row of featuredRows(); track row.item.externalId) {
+              <li>
+                <div class="stand" [class.owned]="row.owned">
+                  <app-cover-image
+                    [url]="row.item.coverUrl"
+                    [title]="row.item.title"
+                    [type]="row.item.type"
+                  />
+                </div>
+                <h3 class="item-title">{{ row.item.title }}</h3>
+                <p class="item-meta">{{ row.description }}</p>
+                <button type="button" class="add" (click)="open(row.item)">
+                  {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
+                  <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    @if (rows().length && !search.isLoading()) {
+      <ul>
+        @for (row of rows(); track row.item.externalId) {
+          <li>
+            <div class="stand" [class.owned]="row.owned">
+              <app-cover-image
+                [url]="row.item.coverUrl"
+                [title]="row.item.title"
+                [type]="row.item.type"
+              />
+            </div>
+            <h2 class="item-title">{{ row.item.title }}</h2>
+            <p class="item-meta">{{ row.description }}</p>
+            <button type="button" class="add" (click)="open(row.item)">
+              {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
+              <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (page(); as current) {
+      @if (current.page > 1 || current.hasMore) {
+        <nav aria-label="Páginas de resultados">
+          <button type="button" [disabled]="current.page === 1" (click)="goTo(current.page - 1)">
+            Anterior
+          </button>
+          <span>Página {{ current.page }}</span>
+          <button type="button" [disabled]="!current.hasMore" (click)="goTo(current.page + 1)">
+            Próxima
+          </button>
+        </nav>
+      }
+    }
+  </section>
+</div>
+
+@if (target(); as current) {
+  <app-entry-dialog [target]="current" (closed)="finishEntry(current, $event)" />
+}
+
+<p class="sr-only" role="status">{{ announcement() }}</p>

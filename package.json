@@ -1,0 +1,52 @@
+{
+  "name": "acervobox",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "node scripts/dev.mjs",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "lint": "ng lint",
+    "test:api": "tsc -p api --noEmit && node --import=./scripts/ts-imports.mjs --test \"tests/api/*.test.ts\"",
+    "test:db": "node --test \"supabase/tests/*.test.mjs\"",
+    "db:push": "supabase db push --remote"
+  },
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "npm@11.19.1",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/libre-caslon-text": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "rxjs": "~7.8.0",
+    "three": "0.187.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "@types/three": "0.187.0",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "supabase": "^3.7.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^5.0.0"
+  }
+}
