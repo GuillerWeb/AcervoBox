@@ -22,4 +22,5 @@ jobs:
       - run: npm test -- --watch=false
       - run: npm run test:api
       - run: npm run test:db
+      - run: npm run test:site
       - run: npm run build

@@ -63,6 +63,41 @@ input {
   }
 }
 
+.intro {
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.done {
+  display: grid;
+  gap: 16px;
+
+  p {
+    line-height: 1.5;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  a {
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+}
+
 .keep {
   display: flex;
   align-items: center;

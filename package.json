@@ -10,6 +10,7 @@
     "lint": "ng lint",
     "test:api": "tsc -p api --noEmit && node --import=./scripts/ts-imports.mjs --test \"tests/api/*.test.ts\"",
     "test:db": "node --test \"supabase/tests/*.test.mjs\"",
+    "test:site": "node --test \"tests/site/*.test.mjs\"",
     "db:push": "supabase db push --remote"
   },
   "private": true,

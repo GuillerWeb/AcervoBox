@@ -7,7 +7,13 @@ import { bindingFor } from '../../utils/binding';
   selector: 'app-cover-image',
   template: `
     @if (src(); as url) {
-      <img [src]="url" [alt]="'Capa de ' + title()" loading="lazy" (error)="src.set(null)" />
+      <img
+        [src]="url"
+        [alt]="'Capa de ' + title()"
+        [attr.loading]="priority() ? 'eager' : 'lazy'"
+        [attr.fetchpriority]="priority() ? 'high' : null"
+        (error)="src.set(null)"
+      />
     } @else {
       <div class="cloth" [class]="binding()">
         <span aria-hidden="true">{{ title() }}</span>
@@ -58,6 +64,8 @@ export class CoverImageComponent {
   readonly url = input.required<string | null>();
   readonly title = input.required<string>();
   readonly type = input.required<ItemType>();
+  /** Capa que aparece grande logo ao abrir a tela: carrega na hora e antes das outras. */
+  readonly priority = input(false);
 
   protected readonly src = linkedSignal(() => this.url());
   protected readonly binding = computed(

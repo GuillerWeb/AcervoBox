@@ -41,10 +41,13 @@
     </div>
   </div>
 
-  <label class="keep">
-    <input type="checkbox" formControlName="keepSignedIn" />
-    Manter conectado
-  </label>
+  <div class="row">
+    <label class="keep">
+      <input type="checkbox" formControlName="keepSignedIn" />
+      Manter conectado
+    </label>
+    <a routerLink="/esqueci-senha">Esqueci a senha</a>
+  </div>
 
   <div>
     <button class="submit" type="submit" [attr.aria-disabled]="pending()">
