@@ -62,6 +62,35 @@ describe('CollectionPageComponent', () => {
     expect(page.querySelector('app-shelf')).toBeNull();
   });
 
+  it('exporta o acervo inteiro em CSV, mesmo com filtro', async () => {
+    const { page, fixture, text } = await open({
+      'GET collection_entries': { body: [DOM_CASMURRO_ROW, FILM_ROW] },
+    });
+    await vi.waitFor(() => expect(page.querySelectorAll('ol li')).toHaveLength(2));
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:acervo';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    page.querySelector<HTMLInputElement>('fieldset input[value="film"]')!.click();
+    await fixture.whenStable();
+    page.querySelector<HTMLButtonElement>('.export')!.click();
+    await fixture.whenStable();
+
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toMatch(/^acervobox-.+-\d{4}-\d{2}-\d{2}\.csv$/);
+    const csv = await blobs[0].text();
+    expect(csv).toContain('Livro;Dom Casmurro');
+    expect(csv).toContain('Filme;Bacurau');
+    expect(text()).toContain(`O arquivo ${link.download} foi baixado.`);
+    click.mockRestore();
+  });
+
   it('mostra o acervo real e filtra por situação', async () => {
     const { page, text, fixture } = await open({
       'GET collection_entries': { body: [DOM_CASMURRO_ROW, FILM_ROW] },
@@ -180,6 +209,7 @@ describe('CollectionPageComponent', () => {
       expect(page.querySelector('.back')?.getAttribute('href')).toBe('/amigos');
       expect(text()).toContain('Terceira leitura.');
       expect(page.querySelector('app-entry-card .foot button')).toBeNull();
+      expect(page.querySelector('.export')).toBeNull();
       expect(requests.some((r) => r.search.get('user_id') === 'eq.id-bia')).toBe(true);
     });
 

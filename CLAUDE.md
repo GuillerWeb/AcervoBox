@@ -91,6 +91,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Botão "Exportar CSV" no próprio acervo, gerado **no navegador** (sem servidor).
 - Colunas: `tipo, titulo, autor_ou_diretor, ano, status, data_termino, nota, opiniao, adicionado_em`.
 - Separador `;`, UTF-8 com BOM (abre direito no Excel em PT-BR), aspas escapadas.
+- Exporta o acervo inteiro, sem os filtros da tela. Valores no formato brasileiro ("Lido", "20/12/2026", "4,5"), e texto que começa com `=`, `+`, `-` ou `@` ganha apóstrofo para não virar fórmula (DEC-034).
 
 ## 4. Modelo de dados (Supabase / Postgres)
 
@@ -400,7 +401,7 @@ acervobox/
 │       └── features/
 │           ├── auth/             # login, cadastro, layout e biblioteca-3d/
 │           ├── search/           # busca + filtros
-│           ├── collection/       # meu acervo, estante, ficha e entry-dialog/ (adicionar e editar)
+│           ├── collection/       # meu acervo, estante, ficha, collection-csv.ts e entry-dialog/
 │           ├── users/            # lista de amigos, perfil /u/:username
 │           └── stats/            # painel "Em números" (totais, por ano e notas)
 └── .github/
@@ -516,9 +517,10 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Conferir no Supabase real, com o próprio acervo e o de um amigo
 
 ### Etapa 10 — Exportação CSV
-- [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
-- [ ] Botão "Exportar CSV" em `/acervo`
-- [ ] Testes unitários do gerador de CSV
+- [x] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
+- [x] Botão "Exportar CSV" em `/acervo` (DEC-034)
+- [x] Testes unitários do gerador de CSV
+- [ ] Abrir no Excel um arquivo baixado do Supabase real
 
 ### Etapa 11 — Lançamento
 - [ ] Avaliar SMTP próprio e redefinição de senha, com a URL do site e as redirect URLs no Supabase (DEC-025)

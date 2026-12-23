@@ -213,6 +213,7 @@ export const SAMPLE_ENTRIES: CollectionEntry[] = ROWS.map(
     finishedOn,
     rating,
     opinion,
+    addedAt: new Date(Date.UTC(2024, 0, 1 + index, 12)).toISOString(),
   }),
 );
 

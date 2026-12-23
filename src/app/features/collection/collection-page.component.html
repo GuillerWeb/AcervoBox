@@ -15,6 +15,11 @@
     @if (entries().length) {
       <p>{{ summary() }}.</p>
     }
+    @if (own() && entries().length) {
+      <button type="button" class="export" (click)="exportCsv()">
+        Exportar CSV<span class="sr-only"> do acervo inteiro</span>
+      </button>
+    }
     @if (isFriend()) {
       <app-confirm-button
         class="unfriend"

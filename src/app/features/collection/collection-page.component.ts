@@ -18,6 +18,7 @@ import { ConfirmButtonComponent } from '../../shared/components/confirm-button/c
 import { RatingStarsComponent } from '../../shared/components/rating-stars/rating-stars.component';
 import { CollectionEntry, EntryStatus } from '../../shared/models/collection-entry';
 import { bindingFor } from '../../shared/utils/binding';
+import { downloadCsv } from '../../shared/utils/csv';
 import { countLabel, describeItem, formatRating, statusLabel } from '../../shared/utils/format';
 import {
   EntryFilters,
@@ -37,6 +38,7 @@ import {
   EntryTarget,
 } from './entry-dialog/entry-dialog.component';
 import { ShelfComponent } from './shelf.component';
+import { collectionCsv, csvFileName } from './collection-csv';
 
 const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandonado'];
 
@@ -250,6 +252,13 @@ export class CollectionPageComponent {
     );
     this.chosenId.set(null);
     this.other.reload();
+  }
+
+  /** Baixa o acervo inteiro, sem os filtros da tela. */
+  protected exportCsv(): void {
+    const fileName = csvFileName(this.auth.profile()?.username);
+    downloadCsv(collectionCsv(this.entries()), fileName);
+    this.announcement.set(`O arquivo ${fileName} foi baixado.`);
   }
 
   protected retry(): void {

@@ -367,3 +367,19 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Dois gráficos simples não justificam uma biblioteca de dezenas de kB; o CSS segue os tokens e os dois temas sem configuração extra. Ler as views mantém a conta igual à do banco e sob o mesmo RLS.
 - **Alternativas rejeitadas:** Chart.js, ECharts ou ngx-charts (peso e visual genérico); calcular tudo no navegador a partir do acervo (duplicaria a regra das views); rota própria de estatísticas.
 - **Consequências:** Cada abertura de acervo faz três consultas pequenas a mais. Gráficos mais complexos no futuro podem pedir rever esta decisão.
+
+### DEC-034 — Formato do CSV exportado
+
+- **Data:** 2026-12-22
+- **Status:** Aceita
+- **Contexto:** A etapa 10 pedia exportar o próprio acervo em CSV, gerado no navegador, com as colunas da seção 3.6 do `CLAUDE.md`, separador `;` e UTF-8 com BOM. Faltava definir como cada valor é escrito.
+- **Decisão:**
+  - Botão "Exportar CSV" no cabeçalho de `/acervo`, só no próprio acervo. Exporta o acervo inteiro, sem os filtros da tela, na ordem do número da ficha.
+  - Valores pensados para abrir no Excel em português: tipo "Livro" ou "Filme"; situação pelo nome da tela ("Lido", "Quero ver"); datas em dia/mês/ano; nota com vírgula ("4,5"); autores ou diretores separados por vírgula; campo vazio quando não foi preenchido.
+  - Linhas com CRLF; aspas em volta de texto com `;`, aspas ou quebra de linha, e aspas internas dobradas.
+  - Texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo na frente, para a planilha não executar fórmula.
+  - Nome do arquivo: `acervobox-<usuário>-<aaaa-mm-dd>.csv`.
+  - `CollectionEntry` passou a ter `addedAt` (o `created_at` da entrada), para a coluna `adicionado_em`.
+- **Motivos:** Quem baixa vai abrir numa planilha, não importar num sistema; textos e números no formato brasileiro evitam conversão manual. A proteção contra fórmula vale porque títulos e opiniões são texto livre.
+- **Alternativas rejeitadas:** Códigos do banco (`concluido`) e datas ISO, mais fáceis para máquina e piores para pessoas; exportar só o que está filtrado na tela; biblioteca de CSV (o formato é pequeno e está testado).
+- **Consequências:** Quem reimportar o arquivo em outro sistema precisa tratar a vírgula decimal e as datas em dia/mês/ano. O apóstrofo aparece no começo dos textos protegidos.

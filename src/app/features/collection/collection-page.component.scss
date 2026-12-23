@@ -5,6 +5,16 @@ header {
     margin-top: 14px;
   }
 
+  .export {
+    margin-top: 14px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--wine);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
   .error {
     color: var(--wine);
   }
