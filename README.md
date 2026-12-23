@@ -12,8 +12,6 @@ O plano do projeto está no [`CLAUDE.md`](./CLAUDE.md) e as decisões no [`DECIS
 | **Amigos**                                                             | **Tema escuro**                                                           |
 | ![Lista de amigos com a prateleira de cada um](docs/prints/amigos.png) | ![Acervo no tema escuro](docs/prints/escuro.png)                          |
 
-<img src="docs/prints/celular.png" alt="Acervo no celular" width="260" />
-
 ## Stack
 
 - **Angular 22**, com componentes standalone, signals e TypeScript estrito. Sem biblioteca de interface: os gráficos são feitos em HTML e CSS.
