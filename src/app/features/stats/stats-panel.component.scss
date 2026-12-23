@@ -1,0 +1,200 @@
+:host {
+  display: block;
+  margin-top: 72px;
+  padding-top: 40px;
+  border-top: 1px solid var(--line-strong);
+}
+
+h2 {
+  font-family: var(--font-title);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 400;
+}
+
+h3 {
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+/* Números grandes com a palavra embaixo, como a lombada de um volume. */
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 56px;
+  margin: 28px 0 0;
+
+  div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: clamp(2.5rem, 6vw, 3.5rem);
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+  }
+
+  dt {
+    margin-top: 6px;
+    color: var(--ink-soft);
+  }
+
+  .average dd {
+    color: var(--wine);
+  }
+}
+
+.note {
+  margin-top: 18px;
+  color: var(--ink-soft);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px;
+  margin-top: 48px;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 20px;
+}
+
+.key {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: baseline;
+
+  &.film {
+    margin-left: 16px;
+  }
+}
+
+.book {
+  background: var(--wine);
+}
+
+.film {
+  background: var(--brass);
+}
+
+/* Colunas empilhadas: livros embaixo, filmes em cima. */
+.columns {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  height: 220px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  max-width: 64px;
+  min-width: 0;
+}
+
+.count {
+  min-height: 1.4em;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+
+  span:first-child {
+    border-radius: 3px 3px 0 0;
+  }
+}
+
+.year {
+  position: relative;
+  top: 0.5em;
+  height: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.years .columns {
+  margin-bottom: 2em;
+}
+
+.ratings table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th {
+    width: 3em;
+    padding: 3px 12px 3px 0;
+    color: var(--ink-soft);
+    font-weight: 400;
+    text-align: right;
+  }
+
+  .bar {
+    width: 100%;
+    padding: 3px 0;
+
+    span {
+      display: block;
+      height: 12px;
+      border-radius: 0 3px 3px 0;
+      background: var(--wine);
+    }
+  }
+
+  .total {
+    padding-left: 12px;
+    color: var(--ink-soft);
+    text-align: right;
+  }
+}
+
+.none {
+  color: var(--ink-soft);
+
+  button {
+    margin-left: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .totals {
+    gap: 16px 32px;
+  }
+}

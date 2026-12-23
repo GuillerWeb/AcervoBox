@@ -21,6 +21,8 @@ export interface CollectionEntry {
   finishedOn: string | null;
   rating: number | null;
   opinion: string | null;
+  /** Quando entrou no acervo (timestamp ISO). */
+  addedAt: string;
 }
 
 /** O que a pessoa preenche ao adicionar ou editar. */

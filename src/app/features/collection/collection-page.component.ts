@@ -18,6 +18,7 @@ import { ConfirmButtonComponent } from '../../shared/components/confirm-button/c
 import { RatingStarsComponent } from '../../shared/components/rating-stars/rating-stars.component';
 import { CollectionEntry, EntryStatus } from '../../shared/models/collection-entry';
 import { bindingFor } from '../../shared/utils/binding';
+import { downloadCsv } from '../../shared/utils/csv';
 import { countLabel, describeItem, formatRating, statusLabel } from '../../shared/utils/format';
 import {
   EntryFilters,
@@ -29,6 +30,7 @@ import {
   finishedYears,
   sortEntries,
 } from './collection-view';
+import { StatsPanelComponent } from '../stats/stats-panel.component';
 import { EntryCardComponent } from './entry-card.component';
 import {
   EntryDialogComponent,
@@ -36,6 +38,7 @@ import {
   EntryTarget,
 } from './entry-dialog/entry-dialog.component';
 import { ShelfComponent } from './shelf.component';
+import { collectionCsv, csvFileName } from './collection-csv';
 
 const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandonado'];
 
@@ -49,6 +52,7 @@ const STATUSES: EntryStatus[] = ['quero', 'em_andamento', 'concluido', 'abandona
     RatingStarsComponent,
     RouterLink,
     ShelfComponent,
+    StatsPanelComponent,
   ],
   templateUrl: './collection-page.component.html',
   styleUrl: './collection-page.component.scss',
@@ -103,6 +107,13 @@ export class CollectionPageComponent {
   protected readonly isFriend = computed(
     () => !this.own() && this.other.hasValue() && !!this.other.value().profile?.isFriend,
   );
+  /** De quem são os números: de quem entrou ou do amigo. */
+  protected readonly statsUserId = computed(() => {
+    if (this.own()) return this.auth.user()?.id ?? null;
+    return this.isFriend() && this.other.hasValue()
+      ? (this.other.value().profile?.id ?? null)
+      : null;
+  });
   protected readonly friendBusy = signal(false);
   protected readonly friendFailed = signal(false);
 
@@ -241,6 +252,13 @@ export class CollectionPageComponent {
     );
     this.chosenId.set(null);
     this.other.reload();
+  }
+
+  /** Baixa o acervo inteiro, sem os filtros da tela. */
+  protected exportCsv(): void {
+    const fileName = csvFileName(this.auth.profile()?.username);
+    downloadCsv(collectionCsv(this.entries()), fileName);
+    this.announcement.set(`O arquivo ${fileName} foi baixado.`);
   }
 
   protected retry(): void {

@@ -157,5 +157,6 @@ function toEntry(row: EntryRow, number: number): CollectionEntry {
     finishedOn: row.finished_on,
     rating: row.rating === null ? null : Number(row.rating),
     opinion: row.opinion,
+    addedAt: row.created_at,
   };
 }

@@ -11,9 +11,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 
 | Tema | Quando | Sugestão |
 |---|---|---|
-| SMTP próprio e redefinição de senha (DEC-025) | Antes do lançamento | Avaliar um serviço gratuito |
-| Biblioteca de gráficos | Etapa 9 | Avaliar SVG próprio antes de adicionar dependência |
-| Repositório público ou privado | Antes do lançamento | Sem bloqueio: o código não traz nome completo nem chave secreta |
+| Nenhuma no momento | | |
 
 ## Decisões
 
@@ -260,7 +258,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-025 — Cadastro sem confirmação por e-mail, com e-mail único
 
 - **Data:** 2026-12-19
-- **Status:** Aceita (substitui a DEC-015)
+- **Status:** Aceita (substitui a DEC-015). A redefinição de senha veio depois, na DEC-036; o cadastro continua sem confirmação.
 - **Contexto:** Sem SMTP próprio, o Supabase quase não envia e-mails. O dono do projeto quer cadastro sem confirmação, mas com a verificação de e-mails já existentes.
 - **Decisão:** Desligar a confirmação no Supabase. Quem se cadastra entra na hora. O e-mail vai em minúsculas e sem espaços, e o Supabase Auth recusa o que já tem conta; a tela marca o campo e oferece entrar. O formulário exige domínio completo. Senha de 8 a 72 caracteres.
 - **Motivos:** Cadastro simples para o grupo. A garantia de e-mail único fica no servidor, não na tela.
@@ -354,3 +352,92 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** A privacidade fica no banco, não só na tela. Confirmar sozinho é o mais simples para um grupo pequeno, que já se conhece.
 - **Alternativas rejeitadas:** Pedido que a outra pessoa precisa aceitar (escolha do dono do projeto); seguir sem reciprocidade; esconder também os nomes de usuário, o que impediria a busca.
 - **Consequências:** Qualquer pessoa logada pode adicionar outra e passar a ver o acervo dela sem aprovação; a outra pode desfazer a amizade a qualquer momento. Os nomes de usuário continuam visíveis para todos os logados. É preciso rodar `npm run db:push` e gerar de novo o `database.types.ts` (a tabela já foi escrita nele no mesmo formato do gerador).
+
+### DEC-033 — Estatísticas no fim do acervo, com gráficos sem biblioteca
+
+- **Data:** 2026-12-22
+- **Status:** Aceita
+- **Contexto:** A etapa 9 pedia totais, médias, itens terminados por ano e distribuição de notas, e deixava pendente a escolha da biblioteca de gráficos.
+- **Decisão:**
+  - Os números aparecem na seção "Em números", no fim de `/acervo` e de `/u/:username` (só para amigos, como o acervo). Não há rota nova.
+  - `StatsService` (`core/stats`) lê as três views da 0005 filtrando pela pessoa; `buildStats` junta tudo, preenche os anos sem nada e as 11 notas de 0 a 5.
+  - Gráficos feitos com HTML e CSS, sem dependência: colunas empilhadas por ano (livros em `--wine`, filmes em `--brass`, até os últimos 8 anos) e barras por nota numa `<table>`. O gráfico de anos tem uma tabela só para leitor de tela.
+  - No próprio acervo, os números são lidos de novo depois de adicionar, editar ou remover.
+- **Motivos:** Dois gráficos simples não justificam uma biblioteca de dezenas de kB; o CSS segue os tokens e os dois temas sem configuração extra. Ler as views mantém a conta igual à do banco e sob o mesmo RLS.
+- **Alternativas rejeitadas:** Chart.js, ECharts ou ngx-charts (peso e visual genérico); calcular tudo no navegador a partir do acervo (duplicaria a regra das views); rota própria de estatísticas.
+- **Consequências:** Cada abertura de acervo faz três consultas pequenas a mais. Gráficos mais complexos no futuro podem pedir rever esta decisão.
+
+### DEC-034 — Formato do CSV exportado
+
+- **Data:** 2026-12-22
+- **Status:** Aceita
+- **Contexto:** A etapa 10 pedia exportar o próprio acervo em CSV, gerado no navegador, com as colunas da seção 3.6 do `CLAUDE.md`, separador `;` e UTF-8 com BOM. Faltava definir como cada valor é escrito.
+- **Decisão:**
+  - Botão "Exportar CSV" no cabeçalho de `/acervo`, só no próprio acervo. Exporta o acervo inteiro, sem os filtros da tela, na ordem do número da ficha.
+  - Valores pensados para abrir no Excel em português: tipo "Livro" ou "Filme"; situação pelo nome da tela ("Lido", "Quero ver"); datas em dia/mês/ano; nota com vírgula ("4,5"); autores ou diretores separados por vírgula; campo vazio quando não foi preenchido.
+  - Linhas com CRLF; aspas em volta de texto com `;`, aspas ou quebra de linha, e aspas internas dobradas.
+  - Texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo na frente, para a planilha não executar fórmula.
+  - Nome do arquivo: `acervobox-<usuário>-<aaaa-mm-dd>.csv`.
+  - `CollectionEntry` passou a ter `addedAt` (o `created_at` da entrada), para a coluna `adicionado_em`.
+- **Motivos:** Quem baixa vai abrir numa planilha, não importar num sistema; textos e números no formato brasileiro evitam conversão manual. A proteção contra fórmula vale porque títulos e opiniões são texto livre.
+- **Alternativas rejeitadas:** Códigos do banco (`concluido`) e datas ISO, mais fáceis para máquina e piores para pessoas; exportar só o que está filtrado na tela; biblioteca de CSV (o formato é pequeno e está testado).
+- **Consequências:** Quem reimportar o arquivo em outro sistema precisa tratar a vírgula decimal e as datas em dia/mês/ano. O apóstrofo aparece no começo dos textos protegidos.
+
+### DEC-035 — Ping do Supabase duas vezes por semana
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** O plano gratuito do Supabase pausa o projeto depois de 7 dias sem uso. Num grupo pequeno, uma semana sem ninguém entrar é comum.
+- **Decisão:** Workflow `.github/workflows/supabase-ping.yml`, toda segunda e quinta às 12h UTC (9h em Brasília), e também sob demanda. Ele chama a função `username_available` com a chave publishable, que é pública e já está no `environment.ts`, então não há segredo para configurar no GitHub.
+- **Motivos:** É a consulta mais leve que o visitante pode fazer: lê um índice e não grava nada. Duas vezes por semana deixa folga se uma execução falhar ou atrasar; uma vez por semana ficaria no limite dos 7 dias.
+- **Alternativas rejeitadas:** Ler uma tabela (o visitante não lê nenhuma, por causa do RLS); usar a chave secreta num segredo do GitHub, que daria mais poder do que o ping precisa; serviço externo de cron.
+- **Consequências:** O GitHub só agenda workflows da branch padrão do repositório, hoje a `develop`. Como o repositório é privado (DEC-038), o GitHub não desativa o agendamento por falta de atividade, e o gasto de minutos é de segundos por mês.
+
+### DEC-036 — Redefinição de senha pelo e-mail, com SMTP do Brevo
+
+- **Data:** 2026-12-23
+- **Status:** Aceita, com o provedor de SMTP substituído pela DEC-039 (o resto continua valendo)
+- **Contexto:** A DEC-025 deixou a troca de senha esquecida nas mãos do dono do projeto até haver SMTP. No lançamento, o dono escolheu o Brevo como serviço de e-mail.
+- **Decisão:**
+  - SMTP do Brevo (plano gratuito, 300 e-mails por dia) configurado no painel do Supabase, com um remetente verificado no Brevo.
+  - Link "Esqueci a senha" no login. Em `/esqueci-senha`, a pessoa escreve o usuário ou o e-mail, e a tela sempre responde a mesma coisa, exista ou não a conta.
+  - O modelo de e-mail "Reset Password" do Supabase aponta para `{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&type=recovery`. Em `/redefinir-senha`, o código só é trocado por uma sessão quando a pessoa envia a senha nova (`verifyOtp` e depois `updateUser`), e ela já entra no acervo. A sessão fica só na aba, como sem "Manter conectado".
+  - A senha nova segue as regras do cadastro (8 a 72 caracteres), e a tela avisa se ela é igual à atual ou fácil demais.
+  - A rota `/redefinir-senha` abre também para quem já está conectado; as demais telas de conta continuam com a guarda de visitante.
+- **Motivos:** O Brevo envia sem domínio próprio e sem usar a conta pessoal de Gmail como servidor. Com o `token_hash` na página do site, um leitor de e-mail que visita os links antes da pessoa não gasta o código, o que acontece com o link padrão do Supabase. A mesma resposta para qualquer conta evita usar a tela para descobrir quem está cadastrado.
+- **Alternativas rejeitadas:** Gmail com senha de app (expõe a conta pessoal como servidor de envio); manter a troca manual pelo painel; o link padrão `{{ .ConfirmationURL }}` com a sessão lida da URL.
+- **Consequências:** Sem domínio próprio, o e-mail pode cair no spam, e a tela avisa para olhar lá. A Site URL do Supabase precisa ser o endereço da Vercel, senão o link aponta para outro lugar. O limite de envios do Supabase com SMTP próprio continua valendo (30 por hora, ajustável no painel), e o Supabase recusa um segundo pedido para o mesmo e-mail em menos de um minuto.
+
+### DEC-037 — Cabeçalhos de segurança e cache na Vercel
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** A revisão de segurança do lançamento pediu limitar de onde a página carrega scripts e dados.
+- **Decisão:**
+  - `vercel.json` envia Content-Security-Policy: scripts só do próprio site mais o script do tema do `index.html`, liberado pelo hash; conexões só com o próprio site e com o Supabase do projeto; imagens de qualquer endereço HTTPS (as capas vêm de várias origens e redirecionamentos); a página não abre dentro de outro site.
+  - Também `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`, e cache de um ano para JS, CSS e fontes, que têm hash no nome.
+  - O build de produção não embute o CSS crítico (`inlineCritical: false`), porque o Angular o ativa com um script embutido que o CSP barraria.
+  - `npm run test:site` (também no CI) confere que o hash do CSP bate com o script do `index.html` e que o Supabase do CSP é o do `environment.ts`.
+- **Motivos:** Sem `unsafe-inline` nos scripts, um texto injetado na página não roda. O CSS do site tem 7 kB, então carregá-lo antes da primeira pintura quase não pesa.
+- **Alternativas rejeitadas:** `unsafe-inline` nos scripts; nonce, que pede servidor gerando cada página; lista fechada de domínios de capa, que quebraria a cada redirecionamento novo.
+- **Consequências:** Mudou o script do tema, muda o hash no `vercel.json` (o teste avisa). Trocou o projeto do Supabase, muda o `connect-src`. Os estilos continuam com `unsafe-inline`, que o Angular usa nos componentes.
+
+### DEC-038 — Repositório privado
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** Estava pendente se o repositório no GitHub seria público ou privado.
+- **Decisão:** Repositório privado. O README é curto, voltado a rodar e publicar o projeto.
+- **Motivos:** Escolha do dono do projeto.
+- **Alternativas rejeitadas:** Repositório público como vitrine de portfólio.
+- **Consequências:** O CI e o ping gastam minutos da cota do GitHub para repositórios privados, bem abaixo do limite gratuito. A Vercel precisa de acesso ao repositório privado ao conectar.
+
+### DEC-039 — SMTP do Gmail em vez do Brevo
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** Antes de configurar o Brevo, o dono do projeto mudou de ideia e vai criar uma conta do Gmail só para o AcervoBox. Esta decisão substitui o provedor de SMTP da DEC-036; a tela, o modelo de e-mail com `token_hash` e as regras da senha nova continuam iguais.
+- **Decisão:** O Supabase envia pelo `smtp.gmail.com`, porta 587, com o endereço da conta nova como usuário e remetente e uma senha de app como senha. A conta tem a verificação em duas etapas ligada, que o Google exige para criar a senha de app. A senha de app fica só no painel do Supabase.
+- **Motivos:** É uma conta separada, então a objeção da DEC-036 (usar o Gmail pessoal como servidor) não vale mais. Não pede cadastro em outro serviço nem verificação de remetente, e o Gmail assina os e-mails do próprio domínio, o que ajuda a chegarem na caixa de entrada.
+- **Alternativas rejeitadas:** Brevo, por ser mais um serviço para manter; a conta pessoal do Gmail.
+- **Consequências:** O limite do Gmail é de cerca de 500 destinatários por dia, muito acima do uso esperado; o limite do Supabase (30 por hora) e o intervalo de um minuto por e-mail continuam. O remetente é sempre o endereço do Gmail. Trocar a senha normal da conta apaga a senha de app, e o envio para até criar outra e atualizar o painel. Nada muda no código.

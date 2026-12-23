@@ -24,6 +24,8 @@ export type SignUpResult =
   | 'confirm-email'
   | 'rate-limited'
   | 'failed';
+export type ResetRequestResult = 'ok' | 'rate-limited' | 'failed';
+export type NewPasswordResult = 'ok' | 'expired' | 'same-password' | 'weak-password' | 'failed';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -32,6 +34,8 @@ export class AuthService {
 
   private readonly currentSession = signal<Session | null>(null);
   private readonly currentProfile = signal<Profile | null>(null);
+  /** Código de recuperação já trocado por uma sessão, para tentar outra senha sem gastá-lo de novo. */
+  private verifiedRecovery = '';
   private readonly userId = computed(() => this.currentSession()?.user.id);
 
   readonly session = this.currentSession.asReadonly();
@@ -108,6 +112,48 @@ export class AuthService {
     }
     this.currentSession.set(data.session);
     return 'ok';
+  }
+
+  /**
+   * Pede o link para criar uma senha nova. `ok` não diz se a conta existe: o Supabase
+   * responde igual para qualquer e-mail, e um nome de usuário desconhecido segue a regra.
+   */
+  async requestPasswordReset(login: string): Promise<ResetRequestResult> {
+    let email = login.trim().toLowerCase();
+    if (!email.includes('@')) {
+      const { data, error } = await this.supabase.rpc('email_for_username', { p_username: email });
+      if (error) return 'failed';
+      if (!data) return 'ok';
+      email = data;
+    }
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+    if (!error) return 'ok';
+    return error.status === 429 ? 'rate-limited' : 'failed';
+  }
+
+  /**
+   * Troca a senha com o código do link do e-mail e deixa a pessoa conectada nesta aba.
+   * O código só é gasto aqui, no envio, e não quando a página abre: assim um leitor de
+   * e-mail que visita os links antes da pessoa não o invalida.
+   */
+  async setNewPassword(tokenHash: string, password: string): Promise<NewPasswordResult> {
+    if (this.verifiedRecovery !== tokenHash || !this.currentSession()) {
+      this.storage.remember(false);
+      const verified = await this.supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: 'recovery',
+      });
+      if (verified.error) {
+        const { code, status } = verified.error;
+        return code === 'otp_expired' || status === 403 ? 'expired' : 'failed';
+      }
+      this.verifiedRecovery = tokenHash;
+      this.currentSession.set(verified.data.session);
+    }
+    const { error } = await this.supabase.auth.updateUser({ password });
+    if (!error) return 'ok';
+    if (error.code === 'same_password') return 'same-password';
+    return error.code === 'weak_password' ? 'weak-password' : 'failed';
   }
 
   /** Sai só deste aparelho. Funciona mesmo sem conexão. */

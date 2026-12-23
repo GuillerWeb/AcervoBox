@@ -52,7 +52,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Senha com no mínimo 8 caracteres (validar na UI e configurar o mesmo mínimo no Supabase Auth).
 - Login por e-mail **ou** por nome de usuário (via função SQL que resolve o e-mail).
 - Logout. Rota protegida por guard.
-- Redefinição de senha: depende de SMTP próprio (DEC-025). Até lá, o link "Esqueci a senha" fica oculto.
+- Redefinição de senha pelo e-mail, com SMTP do Gmail (DEC-036, DEC-039): "Esqueci a senha" no login leva a `/esqueci-senha`, que sempre dá a mesma resposta. O link do e-mail abre `/redefinir-senha?token_hash=…`, e o código só é gasto quando a senha nova é enviada.
 - E-mail único: o cadastro recusa e-mail que já tem conta. Sem confirmação por e-mail (DEC-025).
 - "Manter conectado" no login: marcado, a sessão fica no `localStorage`; desmarcado, no `sessionStorage`, e termina ao fechar a aba (DEC-026).
 
@@ -85,12 +85,13 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Nota média geral e por tipo.
 - Itens concluídos por ano (e por tipo).
 - Distribuição de notas (0, 0,5, … 5).
-- Visíveis na página de perfil de cada usuário.
+- Visíveis na seção "Em números", no fim de `/acervo` e de `/u/:username` (só para o dono e os amigos). Gráficos em HTML e CSS, sem biblioteca (DEC-033).
 
 ### 3.6 Exportação
 - Botão "Exportar CSV" no próprio acervo, gerado **no navegador** (sem servidor).
 - Colunas: `tipo, titulo, autor_ou_diretor, ano, status, data_termino, nota, opiniao, adicionado_em`.
 - Separador `;`, UTF-8 com BOM (abre direito no Excel em PT-BR), aspas escapadas.
+- Exporta o acervo inteiro, sem os filtros da tela. Valores no formato brasileiro ("Lido", "20/12/2026", "4,5"), e texto que começa com `=`, `+`, `-` ou `@` ganha apóstrofo para não virar fórmula (DEC-034).
 
 ## 4. Modelo de dados (Supabase / Postgres)
 
@@ -359,7 +360,9 @@ acervobox/
 ├── CLAUDE.md
 ├── DECISOES.md
 ├── README.md
-├── vercel.json
+├── vercel.json                   # rewrite de SPA, CSP e cache (DEC-037)
+├── docs/
+│   └── prints/                   # telas usadas no README
 ├── api/                          # Vercel Functions
 │   ├── _lib/                     # http, tmdb, google-books, open-library
 │   ├── featured/                 # faixas antes da busca
@@ -370,7 +373,8 @@ acervobox/
 │       └── books.ts
 ├── scripts/                      # npm start: sobe /api e Angular juntos
 ├── tests/
-│   └── api/                      # testes das funções (npm run test:api)
+│   ├── api/                      # testes das funções (npm run test:api)
+│   └── site/                     # vercel.json x index.html (npm run test:site)
 ├── supabase/
 │   ├── migrations/               # 0001_profiles.sql, 0002_items.sql, ...
 │   └── tests/                    # schema.test.mjs (npm run test:db)
@@ -391,21 +395,22 @@ acervobox/
 │       │   ├── theme/            # theme.service.ts (claro/escuro)
 │       │   ├── collection/       # collection.service.ts (acervo de quem entrou e leitura dos outros)
 │       │   ├── users/            # users.service.ts (busca por nome, amizades, totais e últimos itens)
+│       │   ├── stats/            # stats.service.ts (lê as views de estatística)
 │       │   └── api/              # search-api.service.ts (chama /api)
 │       ├── shared/
 │       │   ├── components/       # rating-stars, rating-input, cover-image, theme-toggle, confirm-button
 │       │   ├── models/           # SearchResult, CollectionEntry, ...
 │       │   └── utils/            # csv.ts, format.ts
 │       └── features/
-│           ├── auth/             # login, cadastro, layout e biblioteca-3d/
+│           ├── auth/             # login, cadastro, senha esquecida, layout e biblioteca-3d/
 │           ├── search/           # busca + filtros
-│           ├── collection/       # meu acervo, estante, ficha e entry-dialog/ (adicionar e editar)
+│           ├── collection/       # meu acervo, estante, ficha, collection-csv.ts e entry-dialog/
 │           ├── users/            # lista de amigos, perfil /u/:username
-│           └── stats/            # componentes de estatística
+│           └── stats/            # painel "Em números" (totais, por ano e notas)
 └── .github/
     └── workflows/
         ├── ci.yml                # lint, testes e build
-        └── supabase-ping.yml     # ping 2x por semana (evita pausa do Supabase)
+        └── supabase-ping.yml     # ping 2x por semana (evita pausa do Supabase, DEC-035)
 ```
 
 ## 8. Rotas do front
@@ -414,8 +419,8 @@ acervobox/
 |---|---|---|
 | `/entrar` | Login (e-mail ou usuário) | Não |
 | `/cadastro` | Cadastro | Não |
-| `/esqueci-senha` | Pedir redefinição de senha (só depois do SMTP, DEC-025) | Não |
-| `/redefinir-senha` | Criar nova senha pelo link do e-mail (só depois do SMTP, DEC-025) | Não |
+| `/esqueci-senha` | Pedir o link para criar senha nova (DEC-036) | Não |
+| `/redefinir-senha` | Criar senha nova pelo link do e-mail; abre também com sessão (DEC-036) | Não |
 | `/buscar` | Busca de livros/filmes | Sim |
 | `/acervo` | Meu acervo + exportar CSV | Sim |
 | `/amigos` | Lista de usuários | Sim |
@@ -509,20 +514,24 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [ ] Conferir no Supabase real com duas contas
 
 ### Etapa 9 — Estatísticas
-- [ ] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
-- [ ] Cards de totais e médias
-- [ ] Gráfico simples de itens por ano e distribuição de notas (decidir lib e registrar)
+- [x] Serviço consultando `user_stats`, `user_items_per_year`, `user_rating_distribution`
+- [x] Totais e médias
+- [x] Gráficos de itens por ano e distribuição de notas, sem biblioteca (DEC-033)
+- [ ] Conferir no Supabase real, com o próprio acervo e o de um amigo
 
 ### Etapa 10 — Exportação CSV
-- [ ] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
-- [ ] Botão "Exportar CSV" em `/acervo`
-- [ ] Testes unitários do gerador de CSV
+- [x] `utils/csv.ts` (escape de aspas, `;`, BOM UTF-8)
+- [x] Botão "Exportar CSV" em `/acervo` (DEC-034)
+- [x] Testes unitários do gerador de CSV
+- [ ] Abrir no Excel um arquivo baixado do Supabase real
 
 ### Etapa 11 — Lançamento
-- [ ] Avaliar SMTP próprio e redefinição de senha, com a URL do site e as redirect URLs no Supabase (DEC-025)
-- [ ] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve
-- [ ] Revisão de acessibilidade, desempenho e segurança
-- [ ] README com prints, stack e como rodar localmente
+- [x] Telas "Esqueci a senha" e "Nova senha" (DEC-036)
+- [ ] No painel do Supabase: SMTP do Gmail com senha de app (DEC-039), modelo do e-mail "Reset Password", Site URL e Redirect URLs com o endereço da Vercel (DEC-036)
+- [x] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve (DEC-035)
+- [x] Revisão de acessibilidade, desempenho e segurança, com CSP e cabeçalhos na Vercel (DEC-037)
+- [x] README com prints, stack e como rodar localmente
+- [ ] Conferir na Vercel: CSP sem bloqueios, busca, senha esquecida com um e-mail de verdade
 - [ ] PR de `develop` para `main` e convite aos amigos
 
 ## 10. Convenções
@@ -563,11 +572,12 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - Testes unitários com o runner padrão do Angular CLI para utilitários e serviços (CSV, normalização, validação de nota).
 - Mudança em `/api` exige teste em `tests/api/` (`npm run test:api`).
 - `ng lint` e build sem erros antes de cada commit.
+- Mudou o script embutido do `index.html` ou o projeto do Supabase: atualizar o CSP do `vercel.json` (`npm run test:site` avisa, DEC-037).
 - Acessibilidade: labels em todos os campos, foco visível, contraste adequado, `alt` nas capas.
 
 ## 11. Limitações conhecidas do plano gratuito
 
-- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping roda 2 vezes por semana para evitar isso (semanal ficaria no limite). Em repositório público, o GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
-- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). Para confirmação de cadastro e redefinição de senha funcionarem para os amigos, é preciso um SMTP próprio. Por isso a confirmação fica desligada (DEC-025).
+- **Supabase pausa o projeto após 7 dias sem atividade.** O workflow de ping roda 2 vezes por semana para evitar isso (semanal ficaria no limite). O repositório é privado (DEC-038), então o GitHub não desativa o agendamento por inatividade.
+- **E-mails do Supabase sem SMTP próprio** são muito limitados (poucas mensagens por hora e, por padrão, só para endereços da equipe do projeto). A redefinição de senha usa o SMTP de uma conta do Gmail só do projeto (DEC-039), com cerca de 500 e-mails por dia. O e-mail pode cair no spam de vez em quando. A confirmação de cadastro continua desligada (DEC-025).
 - Vercel Hobby: uso pessoal/não comercial, limites de execução das Functions suficientes para o projeto.
 - TMDB exige atribuição: mostrar "Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB" e o logo no rodapé.

@@ -14,7 +14,12 @@ import { describeGenres, describeItem, statusLabel } from '../../shared/utils/fo
     <article>
       <p class="number">{{ number() }}</p>
       <div class="body">
-        <app-cover-image [url]="item.coverUrl" [title]="item.title" [type]="item.type" />
+        <app-cover-image
+          [url]="item.coverUrl"
+          [title]="item.title"
+          [type]="item.type"
+          [priority]="true"
+        />
         <div>
           <h2>{{ item.title }}</h2>
           <p class="by">{{ description() }}</p>
