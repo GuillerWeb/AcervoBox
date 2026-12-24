@@ -83,6 +83,8 @@ export function provideFakeSupabase(responses: Record<string, FakeResponse>) {
 
 /** Deixa a Ana com a sessão salva, como se ela já tivesse entrado antes. */
 export function storeAnaSession(): void {
+  // Outro teste pode ter deixado a marca de sessão temporária, que faria ler o lugar errado.
+  sessionStorage.clear();
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ ...ANA_SESSION, expires_at }));
 }
