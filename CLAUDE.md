@@ -381,6 +381,7 @@ acervobox/
 ├── public/
 │   └── assets/
 │       ├── capa-padrao.svg
+│       ├── cena/                 # fotos do primeiro quadro da cena 3D (DEC-040)
 │       └── logo/
 ├── src/
 │   ├── environments/
@@ -573,6 +574,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - Mudança em `/api` exige teste em `tests/api/` (`npm run test:api`).
 - `ng lint` e build sem erros antes de cada commit.
 - Mudou o script embutido do `index.html` ou o projeto do Supabase: atualizar o CSP do `vercel.json` (`npm run test:site` avisa, DEC-037).
+- Mudou o visual do primeiro quadro da biblioteca 3D (câmera, cores, objetos, painel de 460 px): tirar de novo as fotos de `public/assets/cena/` (DEC-040).
 - Acessibilidade: labels em todos os campos, foco visível, contraste adequado, `alt` nas capas.
 
 ## 11. Limitações conhecidas do plano gratuito

@@ -441,3 +441,18 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** É uma conta separada, então a objeção da DEC-036 (usar o Gmail pessoal como servidor) não vale mais. Não pede cadastro em outro serviço nem verificação de remetente, e o Gmail assina os e-mails do próprio domínio, o que ajuda a chegarem na caixa de entrada.
 - **Alternativas rejeitadas:** Brevo, por ser mais um serviço para manter; a conta pessoal do Gmail.
 - **Consequências:** O limite do Gmail é de cerca de 500 destinatários por dia, muito acima do uso esperado; o limite do Supabase (30 por hora) e o intervalo de um minuto por e-mail continuam. O remetente é sempre o endereço do Gmail. Trocar a senha normal da conta apaga a senha de app, e o envio para até criar outra e atualizar o painel. Nada muda no código.
+
+### DEC-040 — Foto da cena 3D enquanto ela carrega
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** Ao abrir as telas de entrar e de cadastro, ficava cerca de um segundo de fundo marrom liso, enquanto a biblioteca 3D baixava o código e preparava os shaders e as texturas, e só depois a cena aparecia esmaecendo.
+- **Decisão:**
+  - O fundo da cena mostra uma foto do primeiro quadro dela, uma para cada tema, e a cena viva entra por cima em 0,4 s. As fotos ficam em `public/assets/cena/`: `entrar-claro.webp` e `entrar-escuro.webp` (3000 x 1000) para telas largas, e as versões `-celular` (faixa de 719 x 380, em densidade 2) para telas estreitas.
+  - Na tela larga, a foto acompanha a altura da tela e é posicionada pela mesma conta da câmera (campo de visão vertical fixo e centro no meio da área ao lado do formulário), então coincide com a cena em qualquer tamanho de janela. No celular, ela cobre a faixa da cena.
+  - A cor de fundo, para o instante antes da foto chegar, é a do céu da cena em cada tema.
+  - O código da cena começa a baixar assim que a tela é criada, sem esperar o primeiro quadro.
+  - As fotos foram tiradas da própria cena, no Edge sem janela, com o relógio da animação parado no quadro 0 e o formulário escondido.
+- **Motivos:** A espera vem da compilação dos shaders, que não dá para eliminar. Com a foto do mesmo quadro, quem abre a página já vê a biblioteca, e a troca pela cena viva quase não se percebe. Sem WebGL, a foto fica como fundo.
+- **Alternativas rejeitadas:** Só trocar a cor de fundo (continuava um bloco liso, e no tema claro passava de bege para a madeira escura); tirar o esmaecimento (aparecia a tela vazia do canvas); mostrar a cena antes de compilar (a página travaria por segundos no primeiro quadro).
+- **Consequências:** Mais 370 kB nas imagens, das quais cada visita baixa só a do seu tema e tamanho (de 33 a 175 kB). Se o primeiro quadro mudar (câmera, cores, objetos, ou a largura de 460 px do formulário), as fotos precisam ser tiradas de novo; senão a troca mostra a cena "pulando". Em tablets entre 720 e 959 px a câmera usa outro ponto de vista, e a troca fica um pouco visível.
