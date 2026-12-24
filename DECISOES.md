@@ -460,7 +460,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-041 — Quatro faixas de livros, com listas fixas e carregamento sob demanda
 
 - **Data:** 2026-12-23
-- **Status:** Aceita. Altera em parte a DEC-028.
+- **Status:** Aceita. Altera em parte a DEC-028. Alterada em parte pela DEC-043 (faixas por gênero e aviso de chave).
 - **Contexto:** A aba Livros tinha uma faixa só, de clássicos brasileiros. O dono do projeto pediu mais três, com títulos escolhidos por ele. A escolha da edição preferia qualquer uma com capa, então "Duna" podia trazer "Messias de Duna".
 - **Decisão:**
   - Quatro listas fixas em `api/_lib/book-lists.ts` (antes `classics.ts`): `brasil`, `mundo`, `fantasia` e `cinema`, pedidas por `/api/featured/books?lista=`. Título, autor e ano vêm da lista; capa e código, do Google.
@@ -476,7 +476,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-042 — Filmes por gênero: filtro na busca e faixas
 
 - **Data:** 2026-12-23
-- **Status:** Aceita. Altera em parte a DEC-027 e a DEC-028.
+- **Status:** Aceita. Altera em parte a DEC-027 e a DEC-028. Alterada em parte pela DEC-043 (livros também têm faixas por gênero).
 - **Contexto:** A aba Filmes só buscava por texto e tinha uma faixa só. O dono do projeto pediu para achar filmes pelo gênero. A busca por texto do TMDB (`/3/search/movie`) não filtra por gênero.
 - **Decisão:**
   - Os 19 gêneros de filme do TMDB ficam numa lista fixa, `src/app/shared/models/film-genres.ts`, usada pela tela e por `/api`. Os códigos foram conferidos no TMDB em 2026-12-23. Código fora da lista responde 400 na API e é ignorado na URL da tela (`genero=27`).
@@ -488,3 +488,19 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** O corte de votos tira títulos quase desconhecidos; com ano há menos filmes, por isso o corte menor. Filtrar página por página deixaria páginas vazias no meio. Lista fixa evita uma consulta a mais, e esses gêneros quase não mudam.
 - **Alternativas rejeitadas:** Buscar a lista de gêneros no TMDB a cada visita; filtrar por gênero no navegador; ler todas as páginas do texto, sem limite de chamadas.
 - **Consequências:** Ao juntar texto e gênero, um filme além dos 100 primeiros resultados do texto não aparece, e cada página faz até 25 chamadas ao TMDB. Cada faixa faz 15, uma vez por dia na Vercel; no computador, toda vez que carrega. O mesmo filme pode aparecer em mais de uma faixa. Lançamentos com menos de 200 votos ficam fora das faixas de gênero, mas podem estar na da semana.
+
+### DEC-043 — Livros por gênero, pela Open Library
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-041 e a DEC-042.
+- **Contexto:** O dono do projeto quis nos livros o que os filmes têm: faixas por gênero com "Ver mais". O Google Books aceita busca por assunto, mas nos testes quase só trouxe livros em inglês, não ordena por popularidade, para perto de 200 livros e gasta a cota diária.
+- **Decisão:**
+  - Seis faixas abaixo das quatro listas fixas: Romance, Fantasia, Terror, Ficção científica, Policial e Biografia, em `/api/featured/books?genre=`. Cada uma mostra os 14 primeiros que têm capa.
+  - "Ver mais" abre `/buscar?tipo=livro&genero=terror`, com a lista completa em páginas de 20 (`/api/search/books?genre=`).
+  - A fonte é a Open Library: livros com edição em português, na ordem dos mais guardados pelos leitores dela (`sort=readinglog`). Um pedido por página, sem chave, com cache de um dia.
+  - Os assuntos ficam em `api/_lib/open-library.ts` e foram comparados em 2026-12-23. Os mais específicos, como "horror tales", trouxeram bem menos livros de outro gênero que os curtos, como "horror".
+  - O gênero não se junta a texto, título, autor nem ISBN: escrever algo na busca toma o lugar dele. A aba Livros não ganha campo de gênero nos filtros.
+  - Sem a chave do Google Books, o aviso toma o lugar só das quatro listas fixas; as de gênero continuam.
+- **Motivos:** Títulos conhecidos, quase todos em português e com capa, sem gastar cota. A lista de gêneros (`src/app/shared/models/book-genres.ts`) é da tela e de `/api`, como a dos filmes.
+- **Alternativas rejeitadas:** Google Books por assunto, pelos motivos acima, ou com palavras em português para forçar o idioma, que trouxe livros pouco conhecidos; assuntos mais amplos para ter mais livros, que põem "Fahrenheit 451" em Terror e "Harry Potter" em Ficção científica.
+- **Consequências:** A lista tem fim: de 81 livros em Terror a 279 em Romance, no dia do teste. Os assuntos são preenchidos por leitores, então ainda sobra livro no gênero errado, e alguns títulos vêm da edição de Portugal ("O Triunfo dos Porcos"). O código do livro é o da Open Library: quem o adicionou pelo Google Books não vê "No seu acervo" nessas faixas e pode adicioná-lo de novo. Os livros adicionados por elas ficam sem gênero na ficha (DEC-030).

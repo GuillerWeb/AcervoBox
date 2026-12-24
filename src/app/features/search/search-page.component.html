@@ -127,35 +127,37 @@
               : 'As listas de livros aparecem quando a chave do Google Books estiver configurada.'
           }}
         </p>
-      } @else {
-        @for (strip of strips(); track strip.id) {
-          <section class="featured" [attr.aria-labelledby]="strip.id">
-            <div class="featured-head">
-              <h2 [id]="strip.id">{{ strip.title }}</h2>
-              @if (strip.genre; as genre) {
-                <a
-                  routerLink="/buscar"
-                  [queryParams]="{ tipo: 'filme', genero: genre.id }"
-                  (click)="leaveStrips($event)"
-                  >Ver mais<span class="sr-only"> {{ genre.heading.toLowerCase() }}</span></a
-                >
-              }
-            </div>
-            <!-- As de baixo só pedem os itens quando chegam perto da tela. A folga de mais de uma
-                 prateleira dá tempo de carregar para quem anda com Tab. -->
-            @defer (when $first; on viewport({ rootMargin: '600px' })) {
-              <app-featured-strip
-                [strip]="strip"
-                (chosen)="open($event)"
-                (missingKey)="noteMissingKey(query().type)"
-              />
-            } @placeholder {
-              <app-strip-placeholder [size]="strip.size" />
-            } @error {
-              <p class="featured-note">Não deu para carregar esta lista agora.</p>
+      }
+      @for (strip of strips(); track strip.id) {
+        <section class="featured" [attr.aria-labelledby]="strip.id">
+          <div class="featured-head">
+            <h2 [id]="strip.id">{{ strip.title }}</h2>
+            @if (strip.genre; as genre) {
+              <a
+                routerLink="/buscar"
+                [queryParams]="{
+                  tipo: query().type === 'film' ? 'filme' : 'livro',
+                  genero: genre.id,
+                }"
+                (click)="leaveStrips($event)"
+                >Ver mais<span class="sr-only"> {{ genre.heading.toLowerCase() }}</span></a
+              >
             }
-          </section>
-        }
+          </div>
+          <!-- As de baixo só pedem os itens quando chegam perto da tela. A folga de mais de uma
+               prateleira dá tempo de carregar para quem anda com Tab. -->
+          @defer (when $first; on viewport({ rootMargin: '600px' })) {
+            <app-featured-strip
+              [strip]="strip"
+              (chosen)="open($event)"
+              (missingKey)="noteMissingKey(query().type)"
+            />
+          } @placeholder {
+            <app-strip-placeholder [size]="strip.size" />
+          } @error {
+            <p class="featured-note">Não deu para carregar esta lista agora.</p>
+          }
+        </section>
       }
     }
 

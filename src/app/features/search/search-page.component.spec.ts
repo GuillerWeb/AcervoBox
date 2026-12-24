@@ -150,7 +150,7 @@ describe('SearchPageComponent', () => {
     await vi.waitFor(() => expect(status()).toContain('chave do TMDB'));
   });
 
-  it('antes de buscar, mostra quatro faixas de livros ou sete de filmes', async () => {
+  it('antes de buscar, mostra dez faixas de livros ou sete de filmes', async () => {
     const { page, requested } = await open('/buscar', () => Response.json(BOOKS));
     const titles = () => [...page.querySelectorAll('.featured h2')].map((h2) => h2.textContent);
     await vi.waitFor(() =>
@@ -161,10 +161,16 @@ describe('SearchPageComponent', () => {
       'Clássicos do mundo',
       'Fantasia e ficção científica',
       'Livros que viraram filme',
+      'Romance',
+      'Fantasia',
+      'Terror',
+      'Ficção científica',
+      'Policial',
+      'Biografia',
     ]);
     const sections = [...page.querySelectorAll('.featured')];
     const ids = sections.map((section) => section.getAttribute('aria-labelledby'));
-    expect(new Set(ids).size).toBe(4);
+    expect(new Set(ids).size).toBe(10);
     expect(ids).toEqual(sections.map((section) => section.querySelector('h2')!.id));
 
     page.querySelectorAll<HTMLInputElement>('[name=tipo]')[1].click();
@@ -310,14 +316,54 @@ describe('SearchPageComponent', () => {
     expect(notes[0].closest('section')?.querySelector('h2')?.id).toBe('faixa-mundo');
   });
 
-  it('sem a chave do Google Books, avisa uma vez só', async () => {
-    const { page, requested } = await open('/buscar', () =>
-      Response.json({ error: 'missing-key' }, { status: 503 }),
+  it('sem a chave do Google Books, avisa uma vez só e deixa as faixas de gênero', async () => {
+    const { page, requested } = await open('/buscar', (path) =>
+      path.includes('genre=')
+        ? Response.json(BOOKS)
+        : Response.json({ error: 'missing-key' }, { status: 503 }),
     );
     await vi.waitFor(() => expect(page.querySelectorAll('.featured-note')).toHaveLength(1));
     expect(page.querySelector('.featured-note')?.textContent).toContain('chave do Google Books');
+    expect(page.querySelectorAll('.featured')).toHaveLength(6);
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(1));
+    expect(requested()).toEqual([
+      '/api/featured/books?lista=brasil',
+      '/api/featured/books?genre=romance',
+    ]);
+  });
+
+  it('"Ver mais" de um gênero de livro abre a lista dele, com páginas', async () => {
+    const { page, requested, type, submit } = await open('/buscar', () => Response.json(BOOKS));
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.featured a')];
+    expect(links.map((a) => a.textContent)).toEqual([
+      'Ver mais livros de romance',
+      'Ver mais livros de fantasia',
+      'Ver mais livros de terror',
+      'Ver mais livros de ficção científica',
+      'Ver mais livros policiais',
+      'Ver mais biografias',
+    ]);
+    expect(links[2].getAttribute('href')).toBe('/buscar?tipo=livro&genero=terror');
+    links[2].click();
+    await vi.waitFor(() => expect(page.querySelector('nav')).not.toBeNull());
+    expect(requested().at(-1)).toBe('/api/search/books?genre=terror&page=1');
+    expect(page.querySelector('.genre-heading')?.textContent).toBe('Livros de terror');
     expect(page.querySelector('.featured')).toBeNull();
-    expect(requested()).toHaveLength(1);
+    expect(page.querySelector('details')?.open).toBe(false);
+
+    page.querySelectorAll<HTMLButtonElement>('nav button')[1].click();
+    await vi.waitFor(() =>
+      expect(requested().at(-1)).toBe('/api/search/books?genre=terror&page=2&source=open_library'),
+    );
+    expect(TestBed.inject(Router).url).toContain('genero=terror&pagina=2');
+
+    // Escrever algo toma o lugar do gênero.
+    type('text', 'drácula');
+    submit();
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).url).toBe('/buscar?tipo=livro&q=dr%C3%A1cula'),
+    );
+    await vi.waitFor(() => expect(page.querySelector('.genre-heading')).toBeNull());
   });
 
   it('sem a chave, a faixa explica o motivo', async () => {

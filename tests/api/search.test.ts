@@ -496,3 +496,64 @@ test('listas: a edição de título igual ganha das outras, e a capa só desempa
   assert.equal(await find(['Messias de Duna', true]), '0');
   assert.equal(await find(['Eu, Robô', true]), undefined);
 });
+
+/** Vinte livros da Open Library; os de número ímpar vêm sem capa. */
+const shelf = (numFound: number) => ({
+  numFound,
+  docs: Array.from({ length: 20 }, (_, index) => ({
+    key: `/works/OL${index}W`,
+    title: `Book ${index}`,
+    editions: { docs: [{ title: `Livro ${index}`, cover_i: index % 2 ? undefined : index + 1 }] },
+  })),
+});
+
+test('livros por gênero: Open Library, em português, dos mais procurados, com páginas', async () => {
+  delete process.env['GOOGLE_BOOKS_API_KEY'];
+  reply({ 'openlibrary.org/search.json': { body: shelf(81) } });
+  const { status, headers, body } = await call(getBooks, 'genre=terror&page=2');
+  assert.deepEqual(
+    [status, body.source, body.page, body.hasMore, body.results.length],
+    [200, 'open_library', 2, true, 20],
+  );
+  assert.equal(body.results[0].title, 'Livro 0');
+  assert.match(headers.get('cache-control') ?? '', /s-maxage=86400/);
+  const params = requests[0].searchParams;
+  assert.equal(params.get('q'), 'subject:"horror tales" language:por');
+  assert.deepEqual(
+    ['sort', 'lang', 'offset', 'limit'].map((name) => params.get(name)),
+    ['readinglog', 'pt', '20', '20'],
+  );
+  assert.equal(requests.length, 1);
+
+  reply({ 'openlibrary.org/search.json': { body: shelf(5000) } });
+  assert.equal((await call(getBooks, 'genre=terror&page=49')).body.hasMore, true);
+  assert.equal((await call(getBooks, 'genre=terror&page=50')).body.hasMore, false);
+});
+
+test('livros por gênero: recusa código desconhecido ou junto de outro campo', async () => {
+  reply({});
+  for (const [get, query] of [
+    [getBooks, 'genre=27'],
+    [getBooks, 'genre=toString'],
+    [getBooks, 'genre=terror&q=drácula'],
+    [getBooks, 'genre=terror&author=stoker'],
+    [getFeaturedBooks, 'genre=27'],
+  ] as const) {
+    const { status, body } = await call(get, query);
+    assert.deepEqual([status, body.error], [400, 'invalid-param']);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('destaques: a faixa de um gênero de livro só traz os que têm capa, sem chave', async () => {
+  delete process.env['GOOGLE_BOOKS_API_KEY'];
+  reply({ 'openlibrary.org/search.json': { body: shelf(81) } });
+  const { status, body } = await call(getFeaturedBooks, 'genre=policial');
+  assert.deepEqual([status, body.results.length, body.hasMore], [200, 10, false]);
+  assert.ok(body.results.every((book: { coverUrl: string | null }) => book.coverUrl));
+
+  reply({ 'openlibrary.org/search.json': { status: 500 } });
+  const failed = await call(getFeaturedBooks, 'genre=policial');
+  assert.deepEqual([failed.status, failed.body.error], [502, 'upstream']);
+  assert.equal(failed.headers.get('cache-control'), 'no-store');
+});

@@ -1,6 +1,6 @@
 import {
   ApiError,
-  readGenre,
+  readFilmGenre,
   readLanguage,
   readPage,
   readText,
@@ -11,7 +11,7 @@ import { searchFilms } from '../_lib/tmdb.js';
 
 export const GET = route(async (params) => {
   const text = readText(params, 'q');
-  const genre = readGenre(params);
+  const genre = readFilmGenre(params);
   if (!text && !genre) throw new ApiError(400, 'empty');
   return {
     body: await searchFilms({

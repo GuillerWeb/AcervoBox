@@ -1,3 +1,4 @@
+import { bookGenre, type BookGenreId } from '../../src/app/shared/models/book-genres.js';
 import { filmGenre } from '../../src/app/shared/models/film-genres.js';
 import type { SearchErrorCode, SearchPage } from '../../src/app/shared/models/search-result.js';
 
@@ -85,10 +86,19 @@ export function readYear(params: URLSearchParams): string {
 }
 
 /** Código de um gênero de filme; vazio quando não informado. */
-export function readGenre(params: URLSearchParams): string {
+export function readFilmGenre(params: URLSearchParams): string {
   const genre = params.get('genre') ?? '';
   if (genre && !filmGenre(genre)) throw new ApiError(400, 'invalid-param');
   return genre;
+}
+
+/** Código de um gênero de livro; `null` quando não informado. */
+export function readBookGenre(params: URLSearchParams): BookGenreId | null {
+  const id = params.get('genre');
+  if (!id) return null;
+  const genre = bookGenre(id);
+  if (!genre) throw new ApiError(400, 'invalid-param');
+  return genre.id;
 }
 
 /** Ano no começo de uma data como `1999-03-31` ou `1999`. */

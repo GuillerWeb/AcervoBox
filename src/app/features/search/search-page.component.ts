@@ -21,12 +21,12 @@ import {
 } from '../collection/entry-dialog/entry-dialog.component';
 import { CoverImageComponent } from '../../shared/components/cover-image/cover-image.component';
 import { ItemType, itemKey } from '../../shared/models/collection-entry';
-import { FILM_GENRES, filmGenre } from '../../shared/models/film-genres';
+import { FILM_GENRES } from '../../shared/models/film-genres';
 import { SearchErrorCode, SearchResult } from '../../shared/models/search-result';
 import { describeItem } from '../../shared/utils/format';
 import { FeaturedStripComponent } from './featured-strip.component';
 import { STRIPS } from './featured-strips';
-import { hasTerms, queryFromUrl, urlFromQuery } from './search-params';
+import { genreOf, hasTerms, queryFromUrl, urlFromQuery } from './search-params';
 import { StripPlaceholderComponent } from './strip-placeholder.component';
 
 const EMPTY_FILM = 'Escreva o que você procura ou escolha um gênero.';
@@ -102,15 +102,18 @@ export class SearchPageComponent {
     loader: ({ params, abortSignal }) => this.api.search(params, abortSignal),
   });
 
-  /** Faixas da aba, antes de buscar. */
-  protected readonly strips = computed(() => STRIPS[this.query().type]);
+  /** Faixas da aba, antes de buscar. Sem a chave, ficam só as que não precisam dela. */
+  protected readonly strips = computed(() => {
+    const { type } = this.query();
+    return STRIPS[type].filter((strip) => strip.keyless || !this.missingKey()[type]);
+  });
   /** Nome da lista quando a busca é só por gênero, com ou sem ano. */
   protected readonly genreHeading = computed(() => {
-    const { text, genre, year } = this.query();
-    const heading = text.trim() ? undefined : filmGenre(genre)?.heading;
-    return heading && year ? `${heading} de ${year}` : heading;
+    const { type, text, genre, year } = this.query();
+    const heading = text.trim() ? undefined : genreOf(type, genre)?.heading;
+    return heading && type === 'film' && year ? `${heading} de ${year}` : heading;
   });
-  /** Abas sem a chave da API: um aviso só toma o lugar de todas as faixas. */
+  /** Abas sem a chave da API: um aviso só toma o lugar das faixas que precisam dela. */
   protected readonly missingKey = signal<Partial<Record<ItemType, boolean>>>({});
 
   protected readonly page = computed(() =>
@@ -135,8 +138,8 @@ export class SearchPageComponent {
     return error ? MESSAGES[searchErrorCode(error)] : '';
   });
   protected readonly hasFilters = computed(() => {
-    const { title, author, isbn, year, genre, lang } = this.query();
-    return !!(title || author || isbn || year || genre || lang);
+    const { type, title, author, isbn, year, genre, lang } = this.query();
+    return !!(title || author || isbn || year || lang || (type === 'film' && genre));
   });
 
   constructor() {
@@ -212,6 +215,10 @@ export class SearchPageComponent {
   }
 
   private draft(): SearchQuery {
-    return { ...this.form.getRawValue(), type: this.query().type, page: 1, source: null };
+    const { type } = this.query();
+    const fields = this.form.getRawValue();
+    // A aba de livros não tem campo de gênero: ele só vem pelo "Ver mais".
+    const genre = type === 'film' ? fields.genre : '';
+    return { ...fields, genre, type, page: 1, source: null };
   }
 }
