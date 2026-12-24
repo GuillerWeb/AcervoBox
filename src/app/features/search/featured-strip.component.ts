@@ -67,7 +67,7 @@ export class FeaturedStripComponent {
   readonly missingKey = output<void>();
 
   protected readonly items = resource({
-    params: () => this.strip().list,
+    params: () => this.strip().path,
     loader: ({ params, abortSignal }) => this.api.featured(params, abortSignal),
   });
   protected readonly rows = computed(() => {

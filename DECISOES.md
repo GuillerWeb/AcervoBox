@@ -278,7 +278,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-027 — Busca: funções próprias, fontes e ambiente local
 
 - **Data:** 2026-12-20
-- **Status:** Aceita
+- **Status:** Aceita, alterada em parte pela DEC-042 (busca de filmes por gênero)
 - **Contexto:** O TMDB e o Google Books exigem chave, que não pode ir para o navegador. A busca do TMDB não traz o diretor, e a Open Library funciona sem chave.
 - **Decisão:** Duas funções em `/api/search`, com resposta em formato único. A de filmes completa diretor e gêneros no servidor; a rota `/api/films/:id` deixa de existir. A de livros usa o Google Books e passa para a Open Library se ele falhar, vier vazio ou estiver sem chave. A busca fica na URL da tela. No computador, `npm start` sobe um servidor simples de `/api` junto com o Angular e lê as chaves do `.env.local`. Nova dependência de desenvolvimento: `@types/node`.
 - **Motivos:** Uma chamada do navegador por busca, com cache de um dia na Vercel. O Node 24 roda TypeScript direto, sem ferramenta extra.
@@ -288,7 +288,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-028 — Faixas na tela de busca antes de buscar
 
 - **Data:** 2026-12-21
-- **Status:** Aceita, alterada em parte pela DEC-041 (quatro listas de livros, escolha da edição e cache)
+- **Status:** Aceita, alterada em parte pela DEC-041 (quatro listas de livros, escolha da edição e cache) e pela DEC-042 (faixas de filmes por gênero)
 - **Contexto:** Com o campo vazio, a tela de busca não mostrava nada. O Google Books não tem lista de mais procurados, e a da Open Library é quase toda em inglês.
 - **Decisão:** Cada aba mostra uma faixa. Em Filmes, os 14 filmes mais vistos da semana no TMDB, com diretor. Em Livros, 14 clássicos da literatura brasileira de uma lista fixa em `api/_lib/classics.ts`, procurados só no Google Books, sem recorrer à Open Library. A capa e o código vêm do Google; título, autor e ano da primeira edição vêm da lista. Livro não achado fica de fora. Rotas novas: `/api/featured/films` e `/api/featured/books`, com cache de um dia como a busca. Sem a chave do Google Books, a faixa de livros mostra um aviso.
 - **Motivos:** Dá o que olhar antes da primeira busca e combina com o público do grupo. Guardar só o código do Google mantém um formato único para a etapa 7.
@@ -472,3 +472,19 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Listas fixas dão controle do que aparece e podem ficar guardadas por muito tempo. Carregar sob demanda evita de 30 a 45 consultas para quem abre a tela e já busca. A folga de 600 px dá tempo de a faixa carregar para quem anda com Tab; com 400 px, o foco pulava faixas.
 - **Alternativas rejeitadas:** Uma rota por lista; pedir as quatro de uma vez; guardar os códigos do Google na lista, que dispensaria a procura, mas quebraria quando uma edição saísse do catálogo; "Duna" sem capa.
 - **Consequências:** Cada lista gasta de 14 a 15 consultas ao Google, 59 as quatro, de uma cota padrão de 1.000 por dia. Na Vercel isso acontece perto de uma vez por semana em cada região; no computador não há cache, e cada abertura da tela gasta de novo. O Google varia o que devolve, então uma capa pode mudar ou sumir com o tempo: o ajuste é no `search`. Alguns clássicos brasileiros passaram a usar outra edição (como "Os Sertões", "Grande Sertão: Veredas" e "O Ateneu", que vinha com a capa de outro livro), e quem já os tinha adicionado pela faixa pode vê-los de novo como "Adicionar".
+
+### DEC-042 — Filmes por gênero: filtro na busca e faixas
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-027 e a DEC-028.
+- **Contexto:** A aba Filmes só buscava por texto e tinha uma faixa só. O dono do projeto pediu para achar filmes pelo gênero. A busca por texto do TMDB (`/3/search/movie`) não filtra por gênero.
+- **Decisão:**
+  - Os 19 gêneros de filme do TMDB ficam numa lista fixa, `src/app/shared/models/film-genres.ts`, usada pela tela e por `/api`. Os códigos foram conferidos no TMDB em 2026-12-23. Código fora da lista responde 400 na API e é ignorado na URL da tela (`genero=27`).
+  - Só o gênero: `/3/discover/movie` por popularidade, com pelo menos 200 votos, ou 20 quando há ano.
+  - Texto e gênero: a função lê até 5 páginas do TMDB de uma vez, filtra por `genre_ids`, tira repetidos e só então divide em páginas de 20. Diretor e gêneros são pedidos só para os filmes da página mostrada.
+  - `hasMore` para na página 50, a última que a API aceita, em toda busca de filmes.
+  - Faixas, abaixo de "Filmes mais vistos da semana": Ação, Comédia, Drama, Terror, Ficção científica e Animação, com 14 filmes cada, em `/api/featured/films?genre=`. Usam o componente e o carregamento sob demanda da DEC-041. "Ver mais" é um link para a busca do gênero.
+  - Livros não ganham filtro de gênero: o TMDB não tem livros.
+- **Motivos:** O corte de votos tira títulos quase desconhecidos; com ano há menos filmes, por isso o corte menor. Filtrar página por página deixaria páginas vazias no meio. Lista fixa evita uma consulta a mais, e esses gêneros quase não mudam.
+- **Alternativas rejeitadas:** Buscar a lista de gêneros no TMDB a cada visita; filtrar por gênero no navegador; ler todas as páginas do texto, sem limite de chamadas.
+- **Consequências:** Ao juntar texto e gênero, um filme além dos 100 primeiros resultados do texto não aparece, e cada página faz até 25 chamadas ao TMDB. Cada faixa faz 15, uma vez por dia na Vercel; no computador, toda vez que carrega. O mesmo filme pode aparecer em mais de uma faixa. Lançamentos com menos de 200 votos ficam fora das faixas de gênero, mas podem estar na da semana.

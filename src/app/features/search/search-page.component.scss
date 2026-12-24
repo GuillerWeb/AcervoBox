@@ -144,10 +144,23 @@ summary {
 
 .featured {
   margin-top: 40px;
+}
 
-  > h2 {
-    font-size: 1.5rem;
+.featured-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 24px;
+
+  a {
+    padding-block: 6px;
   }
+}
+
+.featured-head h2,
+.genre-heading {
+  font-size: 1.5rem;
 }
 
 nav {

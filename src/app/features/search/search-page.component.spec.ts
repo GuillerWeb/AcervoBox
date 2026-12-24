@@ -26,6 +26,25 @@ const BOOKS: SearchPage = {
   ],
 };
 
+const HORROR: SearchPage = {
+  source: 'tmdb',
+  page: 1,
+  hasMore: false,
+  results: [
+    {
+      type: 'film',
+      source: 'tmdb',
+      externalId: '694',
+      title: 'O Iluminado',
+      originalTitle: 'The Shining',
+      creators: ['Stanley Kubrick'],
+      year: 1980,
+      coverUrl: null,
+      genres: ['Terror'],
+    },
+  ],
+};
+
 /** O jsdom não tem `IntersectionObserver`: aqui o teste decide quando uma faixa aparece. */
 const observed = new Map<Element, () => void>();
 class FakeIntersectionObserver {
@@ -122,14 +141,16 @@ describe('SearchPageComponent', () => {
       Response.json({ error: 'missing-key' }, { status: 503 }),
     );
     submit();
-    await vi.waitFor(() => expect(status()).toContain('Escreva o que você procura'));
+    await vi.waitFor(() =>
+      expect(status()).toContain('Escreva o que você procura ou escolha um gênero.'),
+    );
     expect(requested()).toEqual(['/api/featured/films']);
     type('text', 'matrix');
     submit();
     await vi.waitFor(() => expect(status()).toContain('chave do TMDB'));
   });
 
-  it('antes de buscar, mostra quatro faixas de livros ou uma de filmes', async () => {
+  it('antes de buscar, mostra quatro faixas de livros ou sete de filmes', async () => {
     const { page, requested } = await open('/buscar', () => Response.json(BOOKS));
     const titles = () => [...page.querySelectorAll('.featured h2')].map((h2) => h2.textContent);
     await vi.waitFor(() =>
@@ -148,7 +169,121 @@ describe('SearchPageComponent', () => {
 
     page.querySelectorAll<HTMLInputElement>('[name=tipo]')[1].click();
     await vi.waitFor(() => expect(requested().at(-1)).toBe('/api/featured/films'));
-    expect(titles()).toEqual(['Filmes mais vistos da semana']);
+    expect(titles()).toEqual([
+      'Filmes mais vistos da semana',
+      'Ação',
+      'Comédia',
+      'Drama',
+      'Terror',
+      'Ficção científica',
+      'Animação',
+    ]);
+  });
+
+  it('busca só pelo gênero, com título próprio, e guarda a escolha na URL', async () => {
+    const { page, requested, type, submit } = await open('/buscar?tipo=filme', () =>
+      Response.json(HORROR),
+    );
+    const genre = page.querySelector<HTMLSelectElement>('#genre')!;
+    expect(genre.options).toHaveLength(20);
+    const names = [...genre.options].slice(1).map((option) => option.textContent);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+    await vi.waitFor(() => expect(requested()).toEqual(['/api/featured/films']));
+
+    genre.value = '27';
+    genre.dispatchEvent(new Event('change'));
+    type('year', '1999');
+    expect(requested()).toHaveLength(1);
+    submit();
+    await vi.waitFor(() =>
+      expect(requested().at(-1)).toBe('/api/search/films?genre=27&year=1999&page=1'),
+    );
+    expect(TestBed.inject(Router).url).toBe('/buscar?tipo=filme&genero=27&ano=1999');
+    expect(page.querySelector('.genre-heading')?.textContent).toBe('Filmes de terror de 1999');
+    expect(page.querySelector('.featured')).toBeNull();
+    await vi.waitFor(() => expect(page.querySelector('li h3')?.textContent).toBe('O Iluminado'));
+  });
+
+  it('a URL preenche o gênero, e trocar para livros limpa a escolha', async () => {
+    const { page, requested } = await open('/buscar?tipo=filme&q=casa&genero=27', () =>
+      Response.json(HORROR),
+    );
+    expect(page.querySelector<HTMLSelectElement>('#genre')?.value).toBe('27');
+    expect(page.querySelector('details')?.open).toBe(true);
+    expect(requested()).toEqual(['/api/search/films?q=casa&genre=27&page=1']);
+    expect(page.querySelector('.genre-heading')).toBeNull();
+
+    page.querySelectorAll<HTMLInputElement>('[name=tipo]')[0].click();
+    await vi.waitFor(() => expect(requested().at(-1)).toBe('/api/search/books?q=casa&page=1'));
+    expect(TestBed.inject(Router).url).toBe('/buscar?tipo=livro&q=casa');
+    expect(page.querySelector('#genre')).toBeNull();
+  });
+
+  it('ignora gênero desconhecido ou na aba de livros', async () => {
+    for (const url of ['/buscar?tipo=filme&genero=1', '/buscar?genero=27']) {
+      const { page, requested } = await open(url, () => Response.json(HORROR));
+      await vi.waitFor(() => expect(requested()).toHaveLength(1));
+      expect(requested()[0]).toContain('/api/featured/');
+      expect(page.querySelector('details')?.open).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('"Ver mais" abre a busca do gênero e leva o foco para os resultados', async () => {
+    const { page, requested } = await open('/buscar?tipo=filme', () => Response.json(HORROR));
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.featured a')];
+    expect(links).toHaveLength(6);
+    const link = links.find((a) => a.textContent === 'Ver mais filmes de terror')!;
+    expect(link.getAttribute('href')).toBe('/buscar?tipo=filme&genero=27');
+    link.click();
+    await vi.waitFor(() => expect(requested().at(-1)).toBe('/api/search/films?genre=27&page=1'));
+    expect(page.querySelector('.genre-heading')?.textContent).toBe('Filmes de terror');
+    expect(document.activeElement).toBe(page.querySelector('.results'));
+  });
+
+  it('as faixas de gênero só pedem os filmes quando aparecem', async () => {
+    const { page, requested } = await open('/buscar?tipo=filme', (path) =>
+      path.endsWith('genre=35')
+        ? Response.json({ error: 'upstream' }, { status: 502 })
+        : Response.json(HORROR),
+    );
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(1));
+    expect(requested()).toEqual(['/api/featured/films']);
+    reveal(page, 'faixa-genero-35');
+    reveal(page, 'faixa-genero-27');
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(2));
+    expect(requested().slice(1)).toEqual([
+      '/api/featured/films?genre=35',
+      '/api/featured/films?genre=27',
+    ]);
+    expect(page.querySelectorAll('.featured-note')).toHaveLength(1);
+  });
+
+  it('o filme adicionado muda em todas as faixas em que aparece', async () => {
+    localStorage.clear();
+    storeAnaSession();
+    const film = {
+      ...DOM_CASMURRO_ROW.item,
+      type: 'film',
+      source: 'tmdb',
+      external_id: '694',
+      title: 'O Iluminado',
+    };
+    const { page } = await open('/buscar?tipo=filme', () => Response.json(HORROR), {
+      'GET collection_entries': { body: [] },
+      'POST items': { status: 201, body: null },
+      'GET items': { body: { id: 'item-2' } },
+      'POST collection_entries': {
+        status: 201,
+        body: { ...DOM_CASMURRO_ROW, id: 'entrada-2', item: film },
+      },
+    });
+    reveal(page, 'faixa-genero-27');
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured button.add')).toHaveLength(2));
+    page.querySelector<HTMLButtonElement>('.featured button.add')!.click();
+    await vi.waitFor(() => expect(page.querySelector('dialog')).not.toBeNull());
+    page.querySelector<HTMLFormElement>('dialog form')!.requestSubmit();
+    await vi.waitFor(() => expect(page.querySelectorAll('.stand.owned')).toHaveLength(2));
   });
 
   it('as faixas de baixo só pedem os livros quando aparecem', async () => {

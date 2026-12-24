@@ -1,12 +1,22 @@
-import { ApiError, readLanguage, readPage, readText, readYear, route } from '../_lib/http.js';
+import {
+  ApiError,
+  readGenre,
+  readLanguage,
+  readPage,
+  readText,
+  readYear,
+  route,
+} from '../_lib/http.js';
 import { searchFilms } from '../_lib/tmdb.js';
 
 export const GET = route(async (params) => {
   const text = readText(params, 'q');
-  if (!text) throw new ApiError(400, 'empty');
+  const genre = readGenre(params);
+  if (!text && !genre) throw new ApiError(400, 'empty');
   return {
     body: await searchFilms({
       text,
+      genre,
       year: readYear(params),
       lang: readLanguage(params) || 'pt-BR',
       page: readPage(params),

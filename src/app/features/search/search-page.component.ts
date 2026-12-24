@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SearchApiService, SearchQuery, searchErrorCode } from '../../core/api/search-api.service';
 import { CollectionService } from '../../core/collection/collection.service';
 import {
@@ -21,12 +21,15 @@ import {
 } from '../collection/entry-dialog/entry-dialog.component';
 import { CoverImageComponent } from '../../shared/components/cover-image/cover-image.component';
 import { ItemType, itemKey } from '../../shared/models/collection-entry';
+import { FILM_GENRES, filmGenre } from '../../shared/models/film-genres';
 import { SearchErrorCode, SearchResult } from '../../shared/models/search-result';
 import { describeItem } from '../../shared/utils/format';
 import { FeaturedStripComponent } from './featured-strip.component';
 import { STRIPS } from './featured-strips';
 import { hasTerms, queryFromUrl, urlFromQuery } from './search-params';
 import { StripPlaceholderComponent } from './strip-placeholder.component';
+
+const EMPTY_FILM = 'Escreva o que você procura ou escolha um gênero.';
 
 const MESSAGES: Record<SearchErrorCode, string> = {
   empty: 'Escreva o que você procura.',
@@ -45,6 +48,7 @@ const MESSAGES: Record<SearchErrorCode, string> = {
     EntryDialogComponent,
     FeaturedStripComponent,
     ReactiveFormsModule,
+    RouterLink,
     StripPlaceholderComponent,
   ],
   templateUrl: './search-page.component.html',
@@ -64,7 +68,7 @@ export class SearchPageComponent {
   });
   protected readonly query = computed(() => queryFromUrl(this.urlParams()));
   protected readonly searching = computed(() => hasTerms(this.query()));
-  /** Tentou buscar sem escrever nada. */
+  /** Tentou buscar sem escrever nada nem escolher um gênero. */
   protected readonly emptySubmit = signal(false);
 
   protected readonly typeOptions: { value: ItemType; label: string }[] = [
@@ -81,12 +85,15 @@ export class SearchPageComponent {
     { value: 'ja', label: 'Japonês' },
   ];
 
+  protected readonly genres = FILM_GENRES;
+
   protected readonly form = inject(NonNullableFormBuilder).group({
     text: '',
     title: '',
     author: '',
     isbn: '',
     year: '',
+    genre: '',
     lang: '',
   });
 
@@ -97,6 +104,12 @@ export class SearchPageComponent {
 
   /** Faixas da aba, antes de buscar. */
   protected readonly strips = computed(() => STRIPS[this.query().type]);
+  /** Nome da lista quando a busca é só por gênero, com ou sem ano. */
+  protected readonly genreHeading = computed(() => {
+    const { text, genre, year } = this.query();
+    const heading = text.trim() ? undefined : filmGenre(genre)?.heading;
+    return heading && year ? `${heading} de ${year}` : heading;
+  });
   /** Abas sem a chave da API: um aviso só toma o lugar de todas as faixas. */
   protected readonly missingKey = signal<Partial<Record<ItemType, boolean>>>({});
 
@@ -117,20 +130,20 @@ export class SearchPageComponent {
   /** Aviso lido pelo leitor de tela depois de salvar. */
   protected readonly announcement = signal('');
   protected readonly error = computed(() => {
-    if (this.emptySubmit()) return MESSAGES.empty;
+    if (this.emptySubmit()) return this.query().type === 'film' ? EMPTY_FILM : MESSAGES.empty;
     const error = this.search.error();
     return error ? MESSAGES[searchErrorCode(error)] : '';
   });
   protected readonly hasFilters = computed(() => {
-    const { title, author, isbn, year, lang } = this.query();
-    return !!(title || author || isbn || year || lang);
+    const { title, author, isbn, year, genre, lang } = this.query();
+    return !!(title || author || isbn || year || genre || lang);
   });
 
   constructor() {
     // Voltar e avançar no navegador também atualizam os campos.
     effect(() => {
-      const { text, title, author, isbn, year, lang } = this.query();
-      this.form.setValue({ text, title, author, isbn, year, lang });
+      const { text, title, author, isbn, year, genre, lang } = this.query();
+      this.form.setValue({ text, title, author, isbn, year, genre, lang });
     });
   }
 
@@ -153,7 +166,7 @@ export class SearchPageComponent {
   /** Troca o tipo levando o texto; os filtros de um não servem para o outro. */
   protected changeType(type: ItemType): void {
     this.emptySubmit.set(false);
-    const empty = { title: '', author: '', isbn: '', year: '', lang: '' };
+    const empty = { title: '', author: '', isbn: '', year: '', genre: '', lang: '' };
     void this.router.navigate([], {
       queryParams: urlFromQuery({ ...this.draft(), ...empty, type }),
     });
@@ -162,8 +175,14 @@ export class SearchPageComponent {
   protected goTo(page: number): void {
     const source = this.page()?.source ?? null;
     void this.router.navigate([], { queryParams: urlFromQuery({ ...this.query(), page, source }) });
-    this.resultsTop().nativeElement.scrollIntoView({ block: 'start' });
-    this.resultsTop().nativeElement.focus({ preventScroll: true });
+    this.showResults();
+  }
+
+  /** "Ver mais" some junto com as faixas, então o foco vai para os resultados. */
+  protected leaveStrips(event: MouseEvent): void {
+    // Com essas teclas o link abre em outra aba, e esta fica como está.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    this.showResults();
   }
 
   /** Item novo abre a ficha para adicionar; o que já está no acervo abre para editar. */
@@ -185,6 +204,11 @@ export class SearchPageComponent {
 
   protected noteMissingKey(type: ItemType): void {
     this.missingKey.update((types) => ({ ...types, [type]: true }));
+  }
+
+  private showResults(): void {
+    this.resultsTop().nativeElement.scrollIntoView({ block: 'start' });
+    this.resultsTop().nativeElement.focus({ preventScroll: true });
   }
 
   private draft(): SearchQuery {

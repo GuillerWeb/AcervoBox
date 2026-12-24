@@ -11,6 +11,8 @@ export interface SearchQuery {
   isbn: string;
   /** Só para filmes. */
   year: string;
+  /** Código do gênero no TMDB. */
+  genre: string;
   lang: string;
   page: number;
   /** Fonte da página anterior, para a seguinte continuar nela. */
@@ -26,6 +28,9 @@ export class SearchError extends Error {
 /** Listas fixas de livros que a API conhece. */
 export type BookList = 'brasil' | 'mundo' | 'fantasia' | 'cinema';
 
+/** Faixas que a API monta: filmes da semana, populares de um gênero ou uma lista de livros. */
+export type FeaturedPath = 'films' | `films?genre=${string}` | `books?lista=${BookList}`;
+
 /** Código do erro. O `resource` pode embrulhar o erro original. */
 export function searchErrorCode(error: Error): SearchErrorCode {
   const source = error instanceof SearchError ? error : error.cause;
@@ -38,18 +43,17 @@ const PATHS: Record<ItemType, string> = { book: 'books', film: 'films' };
 @Injectable({ providedIn: 'root' })
 export class SearchApiService {
   search(query: SearchQuery, signal?: AbortSignal): Promise<SearchPage> {
-    const { type, text, title, author, isbn, year, lang, page, source } = query;
+    const { type, text, title, author, isbn, year, genre, lang, page, source } = query;
     const fields =
       type === 'book'
         ? { q: text, title, author, isbn, lang, page: String(page), source: source ?? '' }
-        : { q: text, year, lang, page: String(page) };
+        : { q: text, genre, year, lang, page: String(page) };
     const params = new URLSearchParams(Object.entries(fields).filter(([, value]) => value));
     return this.get(`/api/search/${PATHS[type]}?${params}`, signal);
   }
 
-  /** Faixas mostradas antes da pessoa buscar: filmes da semana ou uma lista de livros. */
-  featured(list: BookList | null, signal?: AbortSignal): Promise<SearchPage> {
-    const path = list ? `books?lista=${list}` : 'films';
+  /** Uma das faixas mostradas antes da pessoa buscar. */
+  featured(path: FeaturedPath, signal?: AbortSignal): Promise<SearchPage> {
     return this.get(`/api/featured/${path}`, signal);
   }
 

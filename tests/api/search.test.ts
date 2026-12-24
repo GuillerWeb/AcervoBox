@@ -101,6 +101,113 @@ test('filmes: junta diretor e gêneros e monta a capa', async () => {
   assert.equal(requests[0].searchParams.get('primary_release_year'), '1999');
 });
 
+/** Uma página de filmes do TMDB, com códigos seguidos a partir de `first`. */
+const filmPage = (first: number, genres: (id: number) => number[], total_pages = 1) => ({
+  page: 1,
+  total_pages,
+  results: Array.from({ length: 20 }, (_, index) => ({
+    id: first + index,
+    title: `Filme ${first + index}`,
+    genre_ids: genres(first + index),
+  })),
+});
+const detailRequests = () => requests.filter((url) => /\/movie\/\d+$/.test(url.pathname));
+
+test('filmes: só o gênero lista os populares dele, com ou sem ano', async () => {
+  reply({
+    'api.themoviedb.org/3/discover/movie': { body: filmPage(1, () => [27], 400) },
+    'api.themoviedb.org/3/movie/': { status: 500 },
+  });
+  const { status, headers, body } = await call(getFilms, 'genre=27&page=2');
+  assert.deepEqual([status, body.results.length, body.page, body.hasMore], [200, 20, 2, true]);
+  assert.match(headers.get('cache-control') ?? '', /s-maxage=86400/);
+  assert.deepEqual(Object.fromEntries(requests[0].searchParams), {
+    with_genres: '27',
+    sort_by: 'popularity.desc',
+    'vote_count.gte': '200',
+    language: 'pt-BR',
+    page: '2',
+    include_adult: 'false',
+  });
+
+  requests = [];
+  await call(getFilms, 'genre=27&year=1999');
+  assert.equal(requests[0].searchParams.get('primary_release_year'), '1999');
+  assert.equal(requests[0].searchParams.get('vote_count.gte'), '20');
+});
+
+test('filmes: não oferece página além da última que a API aceita', async () => {
+  reply({
+    'api.themoviedb.org/3/discover/movie': { body: filmPage(1, () => [27], 400) },
+    'api.themoviedb.org/3/search/movie': { body: filmPage(1, () => [27], 400) },
+    'api.themoviedb.org/3/movie/': { status: 500 },
+  });
+  for (const query of ['genre=27', 'q=a']) {
+    assert.equal((await call(getFilms, `${query}&page=49`)).body.hasMore, true);
+    assert.equal((await call(getFilms, `${query}&page=50`)).body.hasMore, false);
+  }
+});
+
+test('filmes: texto e gênero filtram antes de dividir em páginas', async () => {
+  // Só os filmes pares são de terror: 50 nas cinco páginas lidas, de nove que existem.
+  mock.method(globalThis, 'fetch', async (url: URL) => {
+    requests.push(url);
+    if (!url.pathname.endsWith('/search/movie')) return Response.json({}, { status: 500 });
+    const page = Number(url.searchParams.get('page'));
+    return Response.json(filmPage((page - 1) * 20 + 1, (id) => (id % 2 ? [18] : [27, 53]), 9));
+  });
+  const ids = async (page: number) => {
+    requests = [];
+    const { body } = await call(getFilms, `q=casa&genre=27&year=1999&page=${page}`);
+    return {
+      hasMore: body.hasMore,
+      ids: body.results.map((film: Film) => Number(film.externalId)),
+    };
+  };
+  interface Film {
+    externalId: string;
+  }
+  const evens = Array.from({ length: 50 }, (_, index) => (index + 1) * 2);
+
+  assert.deepEqual(await ids(1), { hasMore: true, ids: evens.slice(0, 20) });
+  const searches = requests.filter((url) => url.pathname.endsWith('/search/movie'));
+  assert.deepEqual(
+    searches.map((url) => url.searchParams.get('page')),
+    ['1', '2', '3', '4', '5'],
+  );
+  assert.ok(searches.every((url) => url.searchParams.get('primary_release_year') === '1999'));
+  assert.equal(detailRequests().length, 20);
+  assert.deepEqual(await ids(2), { hasMore: true, ids: evens.slice(20, 40) });
+  assert.deepEqual(await ids(3), { hasMore: false, ids: evens.slice(40) });
+  assert.equal(detailRequests().length, 10);
+});
+
+test('filmes: texto e gênero não repetem filme nem leem páginas que não existem', async () => {
+  reply({
+    'api.themoviedb.org/3/search/movie': { body: filmPage(1, () => [27], 2) },
+    'api.themoviedb.org/3/movie/': { status: 500 },
+  });
+  const { body } = await call(getFilms, 'q=casa&genre=27');
+  assert.deepEqual([body.results.length, body.hasMore], [20, false]);
+  assert.equal(requests.length - detailRequests().length, 2);
+});
+
+test('filmes: recusa gênero desconhecido e busca sem texto nem gênero', async () => {
+  reply({});
+  for (const genre of ['1', 'terror', '027']) {
+    for (const [get, query] of [
+      [getFilms, `q=a&genre=${genre}`],
+      [getFeaturedFilms, `genre=${genre}`],
+    ] as const) {
+      const { status, body } = await call(get, query);
+      assert.deepEqual([status, body.error], [400, 'invalid-param']);
+    }
+  }
+  const { status, body } = await call(getFilms, 'q=&genre=&year=1999');
+  assert.deepEqual([status, body.error], [400, 'empty']);
+  assert.equal(requests.length, 0);
+});
+
 test('filmes: avisa quando a chave falta ou é recusada', async () => {
   reply({ 'api.themoviedb.org': { status: 401 } });
   assert.deepEqual((await call(getFilms, 'q=a')).body, { error: 'missing-key' });
@@ -227,6 +334,19 @@ test('destaques: filmes da semana com diretor, só os primeiros', async () => {
   const { status, body } = await call(getFeaturedFilms, '');
   assert.deepEqual([status, body.results.length, body.hasMore], [200, 14, false]);
   assert.equal(requests[0].searchParams.get('language'), 'pt-BR');
+});
+
+test('destaques: a faixa de um gênero traz 14 populares dele', async () => {
+  reply({
+    'api.themoviedb.org/3/discover/movie': { body: filmPage(1, () => [35], 9) },
+    'api.themoviedb.org/3/movie/': { status: 500 },
+  });
+  const { status, headers, body } = await call(getFeaturedFilms, 'genre=35');
+  assert.deepEqual([status, body.results.length, body.hasMore], [200, 14, false]);
+  assert.match(headers.get('cache-control') ?? '', /s-maxage=86400/);
+  assert.equal(requests[0].searchParams.get('with_genres'), '35');
+  assert.equal(requests[0].searchParams.get('vote_count.gte'), '200');
+  assert.equal(detailRequests().length, 14);
 });
 
 test('destaques: clássicos só pelo Google, com título e ano da lista', async () => {

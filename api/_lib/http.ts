@@ -1,8 +1,10 @@
+import { filmGenre } from '../../src/app/shared/models/film-genres.js';
 import type { SearchErrorCode, SearchPage } from '../../src/app/shared/models/search-result.js';
 
 const DAY = 86_400;
 const MAX_TEXT = 100;
-const MAX_PAGE = 50;
+/** Última página que `readPage` aceita. */
+export const MAX_PAGE = 50;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -80,6 +82,13 @@ export function readYear(params: URLSearchParams): string {
   const year = params.get('year') ?? '';
   if (year && !/^(18[7-9]\d|19\d\d|20\d\d)$/.test(year)) throw new ApiError(400, 'invalid-year');
   return year;
+}
+
+/** Código de um gênero de filme; vazio quando não informado. */
+export function readGenre(params: URLSearchParams): string {
+  const genre = params.get('genre') ?? '';
+  if (genre && !filmGenre(genre)) throw new ApiError(400, 'invalid-param');
+  return genre;
 }
 
 /** Ano no começo de uma data como `1999-03-31` ou `1999`. */
