@@ -61,7 +61,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Filmes (TMDB): texto, ano de lançamento, idioma dos resultados (padrão `pt-BR`), paginação.
 - Livros (Google Books): texto, filtro por título (`intitle:`), autor (`inauthor:`), ISBN (`isbn:`), idioma (`langRestrict`), paginação. Se o Google Books falhar ou não retornar nada, consultar a Open Library.
 - Resultado mostra capa, título, ano e autor/diretor. Sem capa → imagem padrão `public/assets/capa-padrao.svg`.
-- Antes de buscar, a aba mostra uma faixa (DEC-028): em Filmes, os 14 mais vistos da semana no TMDB; em Livros, 14 clássicos da literatura brasileira de uma lista fixa (`api/_lib/classics.ts`), procurados só no Google Books.
+- Antes de buscar, a aba Filmes mostra uma faixa com os 14 mais vistos da semana no TMDB (DEC-028). A aba Livros mostra quatro, de listas fixas em `api/_lib/book-lists.ts`, procuradas só no Google Books (DEC-041): "Clássicos da literatura brasileira" (14), "Clássicos do mundo", "Fantasia e ficção científica" e "Livros que viraram filme" (15 cada). As de baixo só carregam quando chegam perto da tela, e cada uma trata o próprio erro.
 - Indicar quando o item já está no acervo do usuário: fita marcadora na capa e o botão "No seu acervo", que abre a ficha para editar.
 
 ### 3.3 Acervo
@@ -325,7 +325,7 @@ Ficam em `/api`, rodam no servidor da Vercel e leem as chaves de variáveis de a
 | `GET /api/search/films?q=&year=&page=&lang=` | busca filmes, já com diretor e gêneros | TMDB `/3/search/movie` e `/3/movie/{id}?append_to_response=credits` |
 | `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=&source=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
 | `GET /api/featured/films` | 14 filmes mais vistos da semana, com diretor | TMDB `/3/trending/movie/week` |
-| `GET /api/featured/books` | clássicos brasileiros da lista fixa | só Google Books, um pedido por livro |
+| `GET /api/featured/books?lista=` | uma lista fixa: `brasil` (padrão), `mundo`, `fantasia` ou `cinema`; outra responde 400 | só Google Books, um pedido por livro; cache de 7 dias, ou 5 minutos se algum pedido falhar (DEC-041) |
 
 Regras (DEC-027):
 - A resposta é `{ source, page, hasMore, results }`; o erro é `{ error: código }`. Os tipos ficam em `src/app/shared/models/search-result.ts`, usado pelos dois lados.
@@ -364,7 +364,7 @@ acervobox/
 ├── docs/
 │   └── prints/                   # telas usadas no README
 ├── api/                          # Vercel Functions
-│   ├── _lib/                     # http, tmdb, google-books, open-library
+│   ├── _lib/                     # http, tmdb, google-books, open-library, book-lists
 │   ├── featured/                 # faixas antes da busca
 │   │   ├── films.ts
 │   │   └── books.ts
@@ -494,6 +494,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
 - [x] Logo do TMDB no rodapé, junto do texto de atribuição
 - [x] Faixas antes da busca: filmes da semana e clássicos brasileiros (DEC-028)
+- [x] Mais três faixas de livros, carregadas sob demanda: mundo, fantasia e cinema (DEC-041)
 - [x] Conferir filmes e Google Books com as chaves reais no computador
 - [ ] Conferir as funções na Vercel
 - [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)

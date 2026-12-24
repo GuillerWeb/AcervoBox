@@ -288,7 +288,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-028 — Faixas na tela de busca antes de buscar
 
 - **Data:** 2026-12-21
-- **Status:** Aceita
+- **Status:** Aceita, alterada em parte pela DEC-041 (quatro listas de livros, escolha da edição e cache)
 - **Contexto:** Com o campo vazio, a tela de busca não mostrava nada. O Google Books não tem lista de mais procurados, e a da Open Library é quase toda em inglês.
 - **Decisão:** Cada aba mostra uma faixa. Em Filmes, os 14 filmes mais vistos da semana no TMDB, com diretor. Em Livros, 14 clássicos da literatura brasileira de uma lista fixa em `api/_lib/classics.ts`, procurados só no Google Books, sem recorrer à Open Library. A capa e o código vêm do Google; título, autor e ano da primeira edição vêm da lista. Livro não achado fica de fora. Rotas novas: `/api/featured/films` e `/api/featured/books`, com cache de um dia como a busca. Sem a chave do Google Books, a faixa de livros mostra um aviso.
 - **Motivos:** Dá o que olhar antes da primeira busca e combina com o público do grupo. Guardar só o código do Google mantém um formato único para a etapa 7.
@@ -456,3 +456,19 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** A espera vem da compilação dos shaders, que não dá para eliminar. Com a foto do mesmo quadro, quem abre a página já vê a biblioteca, e a troca pela cena viva quase não se percebe. Sem WebGL, a foto fica como fundo.
 - **Alternativas rejeitadas:** Só trocar a cor de fundo (continuava um bloco liso, e no tema claro passava de bege para a madeira escura); tirar o esmaecimento (aparecia a tela vazia do canvas); mostrar a cena antes de compilar (a página travaria por segundos no primeiro quadro).
 - **Consequências:** Mais 370 kB nas imagens, das quais cada visita baixa só a do seu tema e tamanho (de 33 a 175 kB). Se o primeiro quadro mudar (câmera, cores, objetos, ou a largura de 460 px do formulário), as fotos precisam ser tiradas de novo; senão a troca mostra a cena "pulando". Em tablets entre 720 e 959 px a câmera usa outro ponto de vista, e a troca fica um pouco visível.
+
+### DEC-041 — Quatro faixas de livros, com listas fixas e carregamento sob demanda
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-028.
+- **Contexto:** A aba Livros tinha uma faixa só, de clássicos brasileiros. O dono do projeto pediu mais três, com títulos escolhidos por ele. A escolha da edição preferia qualquer uma com capa, então "Duna" podia trazer "Messias de Duna".
+- **Decisão:**
+  - Quatro listas fixas em `api/_lib/book-lists.ts` (antes `classics.ts`): `brasil`, `mundo`, `fantasia` e `cinema`, pedidas por `/api/featured/books?lista=`. Título, autor e ano vêm da lista; capa e código, do Google.
+  - A edição é escolhida pelo título: igual, igual com subtítulo e, por último, o que só contém o procurado. A capa desempata dentro de cada grupo. Edições em outra língua ficam de fora, porque o `langRestrict` do Google as deixa passar.
+  - O campo opcional `search` da lista troca o título ou o autor procurado, ou soma palavras como a editora, sem mudar o que a tela mostra. Os `search` de hoje foram conferidos no Google em 2026-12-23.
+  - Trocas por reservas do pedido, só em `fantasia`: "Duna", "O Feiticeiro de Terramar" e "Kindred" saíram, porque o Google não tem capa do romance em português, e entraram "A Guerra dos Mundos", "O Leão, a Feiticeira e o Guarda-Roupa" e "O Último Desejo".
+  - Cache de 7 dias, ou de 5 minutos quando algum pedido ao Google falha. Livro que o Google não tem não conta como falha.
+  - Na tela, a primeira faixa carrega ao abrir e as outras com `@defer (on viewport)`, 600 px antes de aparecer. Prateleiras vazias do mesmo tamanho guardam o lugar. Cada faixa trata o próprio erro; a falta da chave vira um aviso só, no lugar das quatro.
+- **Motivos:** Listas fixas dão controle do que aparece e podem ficar guardadas por muito tempo. Carregar sob demanda evita de 30 a 45 consultas para quem abre a tela e já busca. A folga de 600 px dá tempo de a faixa carregar para quem anda com Tab; com 400 px, o foco pulava faixas.
+- **Alternativas rejeitadas:** Uma rota por lista; pedir as quatro de uma vez; guardar os códigos do Google na lista, que dispensaria a procura, mas quebraria quando uma edição saísse do catálogo; "Duna" sem capa.
+- **Consequências:** Cada lista gasta de 14 a 15 consultas ao Google, 59 as quatro, de uma cota padrão de 1.000 por dia. Na Vercel isso acontece perto de uma vez por semana em cada região; no computador não há cache, e cada abertura da tela gasta de novo. O Google varia o que devolve, então uma capa pode mudar ou sumir com o tempo: o ajuste é no `search`. Alguns clássicos brasileiros passaram a usar outra edição (como "Os Sertões", "Grande Sertão: Veredas" e "O Ateneu", que vinha com a capa de outro livro), e quem já os tinha adicionado pela faixa pode vê-los de novo como "Adicionar".

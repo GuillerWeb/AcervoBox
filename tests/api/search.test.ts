@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
-import { CLASSICS } from '../../api/_lib/classics.js';
+import { BOOK_LISTS } from '../../api/_lib/book-lists.js';
+import { findGoogleBook } from '../../api/_lib/google-books.js';
 import { GET as getFeaturedBooks } from '../../api/featured/books.js';
 import { GET as getFeaturedFilms } from '../../api/featured/films.js';
 import { GET as getBooks } from '../../api/search/books.js';
@@ -234,7 +235,15 @@ test('destaques: clássicos só pelo Google, com título e ano da lista', async 
     if (url.searchParams.get('q')?.includes('Dom Casmurro')) {
       return Response.json({
         items: [
-          { id: 'sem-capa', volumeInfo: { title: 'Dom Casmurro', publishedDate: '2019' } },
+          { id: 'sem-capa', volumeInfo: { title: 'Dom Casmurro: guia', publishedDate: '2019' } },
+          {
+            id: 'em-ingles',
+            volumeInfo: {
+              title: 'Dom Casmurro',
+              language: 'en',
+              imageLinks: { thumbnail: 'http://books.google.com/c?id=en' },
+            },
+          },
           {
             id: 'outro-livro',
             volumeInfo: {
@@ -259,7 +268,7 @@ test('destaques: clássicos só pelo Google, com título e ano da lista', async 
       : Response.json({ totalItems: 0 });
   });
   const { body } = await call(getFeaturedBooks, '');
-  assert.equal(requests.length, CLASSICS.length);
+  assert.equal(requests.length, BOOK_LISTS.brasil.length);
   assert.ok(requests.every((url) => url.host === 'www.googleapis.com'));
   assert.deepEqual(body.results, [
     {
@@ -281,4 +290,89 @@ test('destaques: clássicos sem chave do Google avisam e não consultam nada', a
   delete process.env['GOOGLE_BOOKS_API_KEY'];
   const { status, body } = await call(getFeaturedBooks, '');
   assert.deepEqual([status, body.error, requests.length], [503, 'missing-key', 0]);
+});
+
+const cover = { imageLinks: { thumbnail: 'http://books.google.com/c?id=1' } };
+
+/** O Google responde a cada procura com um livro de título igual ao procurado. */
+function echoBooks(extra: (title: string) => Response | undefined = () => undefined): void {
+  mock.method(globalThis, 'fetch', async (url: URL) => {
+    requests.push(url);
+    const title = /intitle:"([^"]+)"/.exec(url.searchParams.get('q') ?? '')?.[1] ?? '';
+    return (
+      extra(title) ?? Response.json({ items: [{ id: title, volumeInfo: { title, ...cover } }] })
+    );
+  });
+}
+
+test('listas: cada uma responde os próprios livros, por sete dias', async () => {
+  echoBooks();
+  const lists = Object.entries(BOOK_LISTS);
+  assert.deepEqual(
+    lists.map(([list, books]) => [list, books.length]),
+    [
+      ['brasil', 14],
+      ['mundo', 15],
+      ['fantasia', 15],
+      ['cinema', 15],
+    ],
+  );
+  for (const [list, books] of lists) {
+    const { status, headers, body } = await call(getFeaturedBooks, `lista=${list}`);
+    assert.equal(status, 200);
+    assert.deepEqual(
+      body.results.map(({ title, creators, year }: Record<string, unknown>) => [
+        title,
+        creators,
+        year,
+      ]),
+      books.map(({ title, author, year }) => [title, [author], year]),
+    );
+    assert.equal(headers.get('cache-control'), 's-maxage=604800, stale-while-revalidate');
+  }
+});
+
+test('listas: sem parâmetro vem a brasileira, e lista desconhecida é recusada', async () => {
+  echoBooks();
+  const { body } = await call(getFeaturedBooks, '');
+  assert.equal(body.results[0].title, 'Dom Casmurro');
+  requests = [];
+  for (const list of ['marte', '', 'toString']) {
+    const { status, body } = await call(getFeaturedBooks, `lista=${list}`);
+    assert.deepEqual([status, body.error], [400, 'invalid-param']);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('listas: a falha de um pedido guarda a resposta só por cinco minutos', async () => {
+  echoBooks((title) =>
+    title === 'Crime e Castigo' ? Response.json({}, { status: 500 }) : undefined,
+  );
+  const partial = await call(getFeaturedBooks, 'lista=mundo');
+  assert.equal(partial.body.results.length, BOOK_LISTS.mundo.length - 1);
+  assert.match(partial.headers.get('cache-control') ?? '', /s-maxage=300,/);
+
+  // Livro que o Google não tem não é falha: tentar de novo daria no mesmo.
+  echoBooks((title) => (title === 'Crime e Castigo' ? Response.json({}) : undefined));
+  const complete = await call(getFeaturedBooks, 'lista=mundo');
+  assert.equal(complete.body.results.length, BOOK_LISTS.mundo.length - 1);
+  assert.match(complete.headers.get('cache-control') ?? '', /s-maxage=604800,/);
+});
+
+test('listas: a edição de título igual ganha das outras, e a capa só desempata', async () => {
+  const find = async (...titles: [title: string, hasCover: boolean, subtitle?: string][]) => {
+    const items = titles.map(([title, hasCover, subtitle], index) => ({
+      id: String(index),
+      volumeInfo: { title, subtitle, ...(hasCover ? cover : {}) },
+    }));
+    mock.method(globalThis, 'fetch', async () => Response.json({ items }));
+    return (await findGoogleBook({ title: 'Duna', author: 'Frank Herbert' }, 'chave'))?.externalId;
+  };
+  assert.equal(await find(['Messias de Duna', true], ['Duna', true]), '1');
+  assert.equal(await find(['Messias de Duna', true], ['Duna', false]), '1');
+  assert.equal(await find(['Duna', true, 'Edição especial'], ['Duna', false]), '1');
+  assert.equal(await find(['Messias de Duna', true], ['Duna', false, 'Livro um']), '1');
+  assert.equal(await find(['Duna', false], ['Duna', true]), '1');
+  assert.equal(await find(['Messias de Duna', true]), '0');
+  assert.equal(await find(['Eu, Robô', true]), undefined);
 });

@@ -110,40 +110,34 @@
     </div>
 
     @if (!searching()) {
-      <section class="featured" aria-labelledby="featured-title">
-        <h2 id="featured-title">
+      @if (missingKey()[query().type]) {
+        <p class="featured-note">
           {{
             query().type === 'film'
-              ? 'Filmes mais vistos da semana'
-              : 'Clássicos da literatura brasileira'
+              ? 'Os filmes da semana aparecem quando a chave do TMDB estiver configurada.'
+              : 'As listas de livros aparecem quando a chave do Google Books estiver configurada.'
           }}
-        </h2>
-        @if (featuredError()) {
-          <p class="featured-note">{{ featuredError() }}</p>
-        } @else if (featured.isLoading()) {
-          <p class="featured-note">Carregando…</p>
-        } @else {
-          <ul class="strip">
-            @for (row of featuredRows(); track row.item.externalId) {
-              <li>
-                <div class="stand" [class.owned]="row.owned">
-                  <app-cover-image
-                    [url]="row.item.coverUrl"
-                    [title]="row.item.title"
-                    [type]="row.item.type"
-                  />
-                </div>
-                <h3 class="item-title">{{ row.item.title }}</h3>
-                <p class="item-meta">{{ row.description }}</p>
-                <button type="button" class="add" (click)="open(row.item)">
-                  {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
-                  <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
-                </button>
-              </li>
+        </p>
+      } @else {
+        @for (strip of strips(); track strip.id) {
+          <section class="featured" [attr.aria-labelledby]="strip.id">
+            <h2 [id]="strip.id">{{ strip.title }}</h2>
+            <!-- As de baixo só pedem os livros quando chegam perto da tela. A folga de mais de uma
+                 prateleira dá tempo de carregar para quem anda com Tab. -->
+            @defer (when $first; on viewport({ rootMargin: '600px' })) {
+              <app-featured-strip
+                [strip]="strip"
+                (chosen)="open($event)"
+                (missingKey)="noteMissingKey(query().type)"
+              />
+            } @placeholder {
+              <app-strip-placeholder [size]="strip.size" />
+            } @error {
+              <p class="featured-note">Não deu para carregar esta lista agora.</p>
             }
-          </ul>
+          </section>
         }
-      </section>
+      }
     }
 
     @if (rows().length && !search.isLoading()) {

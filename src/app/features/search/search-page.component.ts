@@ -12,7 +12,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SearchApiService, SearchError, SearchQuery } from '../../core/api/search-api.service';
+import { SearchApiService, SearchQuery, searchErrorCode } from '../../core/api/search-api.service';
 import { CollectionService } from '../../core/collection/collection.service';
 import {
   EntryDialogComponent,
@@ -23,7 +23,10 @@ import { CoverImageComponent } from '../../shared/components/cover-image/cover-i
 import { ItemType, itemKey } from '../../shared/models/collection-entry';
 import { SearchErrorCode, SearchResult } from '../../shared/models/search-result';
 import { describeItem } from '../../shared/utils/format';
+import { FeaturedStripComponent } from './featured-strip.component';
+import { STRIPS } from './featured-strips';
 import { hasTerms, queryFromUrl, urlFromQuery } from './search-params';
+import { StripPlaceholderComponent } from './strip-placeholder.component';
 
 const MESSAGES: Record<SearchErrorCode, string> = {
   empty: 'Escreva o que você procura.',
@@ -37,9 +40,15 @@ const MESSAGES: Record<SearchErrorCode, string> = {
 
 @Component({
   selector: 'app-search-page',
-  imports: [CoverImageComponent, EntryDialogComponent, ReactiveFormsModule],
+  imports: [
+    CoverImageComponent,
+    EntryDialogComponent,
+    FeaturedStripComponent,
+    ReactiveFormsModule,
+    StripPlaceholderComponent,
+  ],
   templateUrl: './search-page.component.html',
-  styleUrl: './search-page.component.scss',
+  styleUrls: ['./shelf.scss', './search-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchPageComponent {
@@ -86,29 +95,22 @@ export class SearchPageComponent {
     loader: ({ params, abortSignal }) => this.api.search(params, abortSignal),
   });
 
-  /** Antes de buscar: filmes da semana ou clássicos brasileiros, conforme a aba. */
-  protected readonly featured = resource({
-    params: () => (this.searching() ? undefined : this.query().type),
-    loader: ({ params, abortSignal }) => this.api.featured(params, abortSignal),
-  });
-  protected readonly featuredRows = computed(() =>
-    this.toRows(this.featured.hasValue() ? this.featured.value().results : []),
-  );
-  protected readonly featuredError = computed(() => {
-    const error = this.featured.error();
-    if (!error) return '';
-    const source = error instanceof SearchError ? error : error.cause;
-    const missingKey = source instanceof SearchError && source.code === 'missing-key';
-    if (!missingKey) return 'Não deu para carregar esta lista agora.';
-    return this.query().type === 'film'
-      ? 'Os filmes da semana aparecem quando a chave do TMDB estiver configurada.'
-      : 'Os clássicos aparecem quando a chave do Google Books estiver configurada.';
-  });
+  /** Faixas da aba, antes de buscar. */
+  protected readonly strips = computed(() => STRIPS[this.query().type]);
+  /** Abas sem a chave da API: um aviso só toma o lugar de todas as faixas. */
+  protected readonly missingKey = signal<Partial<Record<ItemType, boolean>>>({});
 
   protected readonly page = computed(() =>
     this.search.hasValue() ? this.search.value() : undefined,
   );
-  protected readonly rows = computed(() => this.toRows(this.page()?.results ?? []));
+  protected readonly rows = computed(() => {
+    const owned = this.collection.byItem();
+    return (this.page()?.results ?? []).map((item) => ({
+      item,
+      description: describeItem(item),
+      owned: owned.has(itemKey(item)),
+    }));
+  });
 
   /** Ficha aberta para adicionar ou editar. */
   protected readonly target = signal<EntryTarget | null>(null);
@@ -117,10 +119,7 @@ export class SearchPageComponent {
   protected readonly error = computed(() => {
     if (this.emptySubmit()) return MESSAGES.empty;
     const error = this.search.error();
-    if (!error) return '';
-    // O resource pode embrulhar o erro original.
-    const source = error instanceof SearchError ? error : error.cause;
-    return MESSAGES[source instanceof SearchError ? source.code : 'upstream'];
+    return error ? MESSAGES[searchErrorCode(error)] : '';
   });
   protected readonly hasFilters = computed(() => {
     const { title, author, isbn, year, lang } = this.query();
@@ -184,13 +183,8 @@ export class SearchPageComponent {
     this.announcement.set(messages[outcome]);
   }
 
-  private toRows(items: SearchResult[]) {
-    const owned = this.collection.byItem();
-    return items.map((item) => ({
-      item,
-      description: describeItem(item),
-      owned: owned.has(itemKey(item)),
-    }));
+  protected noteMissingKey(type: ItemType): void {
+    this.missingKey.update((types) => ({ ...types, [type]: true }));
   }
 
   private draft(): SearchQuery {

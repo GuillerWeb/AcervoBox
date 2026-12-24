@@ -23,6 +23,15 @@ export class SearchError extends Error {
   }
 }
 
+/** Listas fixas de livros que a API conhece. */
+export type BookList = 'brasil' | 'mundo' | 'fantasia' | 'cinema';
+
+/** Código do erro. O `resource` pode embrulhar o erro original. */
+export function searchErrorCode(error: Error): SearchErrorCode {
+  const source = error instanceof SearchError ? error : error.cause;
+  return source instanceof SearchError ? source.code : 'upstream';
+}
+
 const PATHS: Record<ItemType, string> = { book: 'books', film: 'films' };
 
 /** Consulta as funções de /api, que guardam as chaves do TMDB e do Google Books. */
@@ -38,9 +47,10 @@ export class SearchApiService {
     return this.get(`/api/search/${PATHS[type]}?${params}`, signal);
   }
 
-  /** Filmes da semana ou clássicos brasileiros, mostrados antes da pessoa buscar. */
-  featured(type: ItemType, signal?: AbortSignal): Promise<SearchPage> {
-    return this.get(`/api/featured/${PATHS[type]}`, signal);
+  /** Faixas mostradas antes da pessoa buscar: filmes da semana ou uma lista de livros. */
+  featured(list: BookList | null, signal?: AbortSignal): Promise<SearchPage> {
+    const path = list ? `books?lista=${list}` : 'films';
+    return this.get(`/api/featured/${path}`, signal);
   }
 
   private async get(url: string, signal?: AbortSignal): Promise<SearchPage> {

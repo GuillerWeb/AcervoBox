@@ -26,16 +26,38 @@ const BOOKS: SearchPage = {
   ],
 };
 
+/** O jsdom não tem `IntersectionObserver`: aqui o teste decide quando uma faixa aparece. */
+const observed = new Map<Element, () => void>();
+class FakeIntersectionObserver {
+  constructor(private readonly notify: (entries: object[]) => void) {}
+  observe(target: Element): void {
+    observed.set(target, () => this.notify([{ target, isIntersecting: true }]));
+  }
+  unobserve(target: Element): void {
+    observed.delete(target);
+  }
+  disconnect(): void {
+    // Nada a soltar no teste.
+  }
+}
+
+/** Rola a página até a faixa. */
+const reveal = (page: HTMLElement, id: string) => {
+  const section = page.querySelector(`#${id}`)!.closest('section')!;
+  [...observed].filter(([target]) => section.contains(target)).forEach(([, show]) => show());
+};
+
 async function open(
   url: string,
-  reply: () => Response,
+  reply: (path: string) => Response,
   database: Record<string, FakeResponse> = {},
 ) {
   const fetchMock = vi.fn(async (input: string) => {
-    void input;
-    return reply();
+    return reply(input);
   });
+  observed.clear();
   vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
   Element.prototype.scrollIntoView = () => undefined;
   TestBed.configureTestingModule({
     providers: [
@@ -64,7 +86,7 @@ describe('SearchPageComponent', () => {
     const { page, requested, type, submit, status } = await open('/buscar', () =>
       Response.json(BOOKS),
     );
-    await vi.waitFor(() => expect(requested()).toEqual(['/api/featured/books']));
+    await vi.waitFor(() => expect(requested()).toEqual(['/api/featured/books?lista=brasil']));
     type('text', 'dom casmurro');
     submit();
     await vi.waitFor(() => expect(page.querySelector('li h2')?.textContent).toBe('Dom Casmurro'));
@@ -107,14 +129,60 @@ describe('SearchPageComponent', () => {
     await vi.waitFor(() => expect(status()).toContain('chave do TMDB'));
   });
 
-  it('antes de buscar, mostra a faixa da aba escolhida', async () => {
+  it('antes de buscar, mostra quatro faixas de livros ou uma de filmes', async () => {
     const { page, requested } = await open('/buscar', () => Response.json(BOOKS));
+    const titles = () => [...page.querySelectorAll('.featured h2')].map((h2) => h2.textContent);
     await vi.waitFor(() =>
       expect(page.querySelector('.featured h3')?.textContent).toBe('Dom Casmurro'),
     );
-    expect(page.querySelector('.featured h2')?.textContent).toContain('Clássicos');
+    expect(titles()).toEqual([
+      'Clássicos da literatura brasileira',
+      'Clássicos do mundo',
+      'Fantasia e ficção científica',
+      'Livros que viraram filme',
+    ]);
+    const sections = [...page.querySelectorAll('.featured')];
+    const ids = sections.map((section) => section.getAttribute('aria-labelledby'));
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).toEqual(sections.map((section) => section.querySelector('h2')!.id));
+
     page.querySelectorAll<HTMLInputElement>('[name=tipo]')[1].click();
     await vi.waitFor(() => expect(requested().at(-1)).toBe('/api/featured/films'));
+    expect(titles()).toEqual(['Filmes mais vistos da semana']);
+  });
+
+  it('as faixas de baixo só pedem os livros quando aparecem', async () => {
+    const { page, requested } = await open('/buscar', () => Response.json(BOOKS));
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(1));
+    expect(requested()).toEqual(['/api/featured/books?lista=brasil']);
+    reveal(page, 'faixa-fantasia');
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(2));
+    expect(requested().slice(1)).toEqual(['/api/featured/books?lista=fantasia']);
+  });
+
+  it('o erro de uma faixa não esconde as outras', async () => {
+    const { page } = await open('/buscar', (path) =>
+      path.endsWith('mundo')
+        ? Response.json({ error: 'upstream' }, { status: 502 })
+        : Response.json(BOOKS),
+    );
+    for (const id of ['faixa-mundo', 'faixa-fantasia', 'faixa-cinema']) reveal(page, id);
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured h3')).toHaveLength(3));
+    const notes = [...page.querySelectorAll('.featured-note')];
+    expect(notes.map((note) => note.textContent)).toEqual([
+      'Não deu para carregar esta lista agora.',
+    ]);
+    expect(notes[0].closest('section')?.querySelector('h2')?.id).toBe('faixa-mundo');
+  });
+
+  it('sem a chave do Google Books, avisa uma vez só', async () => {
+    const { page, requested } = await open('/buscar', () =>
+      Response.json({ error: 'missing-key' }, { status: 503 }),
+    );
+    await vi.waitFor(() => expect(page.querySelectorAll('.featured-note')).toHaveLength(1));
+    expect(page.querySelector('.featured-note')?.textContent).toContain('chave do Google Books');
+    expect(page.querySelector('.featured')).toBeNull();
+    expect(requested()).toHaveLength(1);
   });
 
   it('sem a chave, a faixa explica o motivo', async () => {
