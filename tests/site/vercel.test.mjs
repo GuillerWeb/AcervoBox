@@ -16,7 +16,10 @@ const directive = (name) =>
     ?.slice(1) ?? [];
 
 test('o CSP libera cada script embutido no index.html pelo hash', () => {
-  const scripts = [...read('src/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  // O Git guarda o arquivo com LF e a Vercel publica a partir dele; no Windows,
+  // com core.autocrlf, a cópia local vem com CRLF e mudaria o hash.
+  const html = read('src/index.html').replace(/\r\n/g, '\n');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0);
   for (const [, body] of scripts) {
     const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;

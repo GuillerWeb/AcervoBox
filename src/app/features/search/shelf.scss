@@ -1,0 +1,125 @@
+/* As capas ficam em pé numa prateleira, uma fileira por tábua. */
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 40px 0;
+  margin-top: 24px;
+}
+
+li {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  min-width: 0;
+}
+
+/* O botão cobre o cartão inteiro: clicar na capa também abre a ficha. */
+.add {
+  justify-self: start;
+  margin: 10px 14px 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+li:hover .add {
+  text-decoration-thickness: 2px;
+}
+
+/* Fita marcadora na capa do que já está no acervo. */
+.stand.owned {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: 26%;
+    width: 16px;
+    height: 34px;
+    background: var(--ribbon);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  }
+}
+
+.stand {
+  display: grid;
+  place-items: end center;
+  padding: 0 14px;
+  border-bottom: 12px solid var(--board);
+  box-shadow: inset 0 -1px 0 var(--board-edge);
+
+  app-cover-image {
+    width: 100%;
+    max-width: 180px;
+    box-shadow: 3px 0 8px -2px rgb(31 27 22 / 45%);
+  }
+}
+
+.item-title {
+  display: -webkit-box;
+  margin: 14px 14px 0;
+  overflow: hidden;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.item-meta {
+  margin: 4px 14px 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.featured-note {
+  margin-top: 12px;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 559px) {
+  ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-inline: -10px;
+  }
+
+  .stand {
+    padding-inline: 10px;
+  }
+
+  .item-title,
+  .item-meta,
+  .add {
+    margin-inline: 10px;
+  }
+
+  /* No celular, a faixa corre de lado em vez de virar uma pilha de prateleiras. */
+  .strip {
+    grid-template-columns: none;
+    grid-auto-columns: 44%;
+    grid-auto-flow: column;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 10px;
+    scrollbar-width: none;
+
+    li {
+      scroll-snap-align: start;
+    }
+  }
+}

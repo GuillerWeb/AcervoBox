@@ -422,6 +422,7 @@ export function mountLibrary(container: HTMLElement, panelWidth: number): Librar
   scene.background = background;
   function applyTheme(): void {
     dark = isDark();
+    // As mesmas cores do fundo de espera em `auth-scene.component.ts`.
     background.set(dark ? '#141110' : '#E6D3B3');
     fog.color.copy(background);
     fog.near = dark ? 7 : 9;

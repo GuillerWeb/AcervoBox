@@ -52,6 +52,15 @@
           </div>
         } @else {
           <div>
+            <label for="genre">Gênero</label>
+            <select id="genre" formControlName="genre" (change)="emptySubmit.set(false)">
+              <option value="">Qualquer gênero</option>
+              @for (genre of genres; track genre.id) {
+                <option [value]="genre.id">{{ genre.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
             <label for="year">Ano de lançamento</label>
             <input id="year" formControlName="year" inputmode="numeric" maxlength="4" />
           </div>
@@ -90,7 +99,7 @@
           {{
             query().type === 'book'
               ? 'Procure um livro pelo título, pelo autor ou pelo ISBN.'
-              : 'Procure um filme pelo título em português ou original.'
+              : 'Procure um filme pelo título em português ou original, ou escolha um gênero nos filtros.'
           }}
         </p>
       } @else if (search.isLoading()) {
@@ -110,40 +119,50 @@
     </div>
 
     @if (!searching()) {
-      <section class="featured" aria-labelledby="featured-title">
-        <h2 id="featured-title">
+      @if (missingKey()[query().type]) {
+        <p class="featured-note">
           {{
             query().type === 'film'
-              ? 'Filmes mais vistos da semana'
-              : 'Clássicos da literatura brasileira'
+              ? 'As faixas de filmes aparecem quando a chave do TMDB estiver configurada.'
+              : 'As listas de livros aparecem quando a chave do Google Books estiver configurada.'
           }}
-        </h2>
-        @if (featuredError()) {
-          <p class="featured-note">{{ featuredError() }}</p>
-        } @else if (featured.isLoading()) {
-          <p class="featured-note">Carregando…</p>
-        } @else {
-          <ul class="strip">
-            @for (row of featuredRows(); track row.item.externalId) {
-              <li>
-                <div class="stand" [class.owned]="row.owned">
-                  <app-cover-image
-                    [url]="row.item.coverUrl"
-                    [title]="row.item.title"
-                    [type]="row.item.type"
-                  />
-                </div>
-                <h3 class="item-title">{{ row.item.title }}</h3>
-                <p class="item-meta">{{ row.description }}</p>
-                <button type="button" class="add" (click)="open(row.item)">
-                  {{ row.owned ? 'No seu acervo' : 'Adicionar' }}
-                  <span class="sr-only">{{ row.owned ? ', editar' : 'ao acervo' }}</span>
-                </button>
-              </li>
+        </p>
+      }
+      @for (strip of strips(); track strip.id) {
+        <section class="featured" [attr.aria-labelledby]="strip.id">
+          <div class="featured-head">
+            <h2 [id]="strip.id">{{ strip.title }}</h2>
+            @if (strip.genre; as genre) {
+              <a
+                routerLink="/buscar"
+                [queryParams]="{
+                  tipo: query().type === 'film' ? 'filme' : 'livro',
+                  genero: genre.id,
+                }"
+                (click)="leaveStrips($event)"
+                >Ver mais<span class="sr-only"> {{ genre.heading.toLowerCase() }}</span></a
+              >
             }
-          </ul>
-        }
-      </section>
+          </div>
+          <!-- As de baixo só pedem os itens quando chegam perto da tela. A folga de mais de uma
+               prateleira dá tempo de carregar para quem anda com Tab. -->
+          @defer (when $first; on viewport({ rootMargin: '600px' })) {
+            <app-featured-strip
+              [strip]="strip"
+              (chosen)="open($event)"
+              (missingKey)="noteMissingKey(query().type)"
+            />
+          } @placeholder {
+            <app-strip-placeholder [size]="strip.size" />
+          } @error {
+            <p class="featured-note">Não deu para carregar esta lista agora.</p>
+          }
+        </section>
+      }
+    }
+
+    @if (genreHeading(); as heading) {
+      <h2 class="genre-heading">{{ heading }}</h2>
     }
 
     @if (rows().length && !search.isLoading()) {
@@ -157,7 +176,11 @@
                 [type]="row.item.type"
               />
             </div>
-            <h2 class="item-title">{{ row.item.title }}</h2>
+            @if (genreHeading()) {
+              <h3 class="item-title">{{ row.item.title }}</h3>
+            } @else {
+              <h2 class="item-title">{{ row.item.title }}</h2>
+            }
             <p class="item-meta">{{ row.description }}</p>
             <button type="button" class="add" (click)="open(row.item)">
               {{ row.owned ? 'No seu acervo' : 'Adicionar' }}

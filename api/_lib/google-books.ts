@@ -16,6 +16,7 @@ export interface BookQuery {
 interface Volume {
   id: string;
   volumeInfo?: {
+    language?: string;
     title?: string;
     subtitle?: string;
     authors?: string[];
@@ -24,6 +25,13 @@ interface Volume {
     imageLinks?: { thumbnail?: string };
     industryIdentifiers?: { type: string; identifier: string }[];
   };
+}
+
+export interface BookSearch {
+  title: string;
+  author: string;
+  /** Palavras soltas, como a editora, para o Google trazer a edição brasileira. */
+  text: string;
 }
 
 interface VolumeSearch {
@@ -53,29 +61,46 @@ export async function searchGoogleBooks(query: BookQuery, key: string): Promise<
 }
 
 /**
- * Procura um livro pelo título e autor e prefere a primeira edição com capa do Google.
- * Sem nenhuma, fica com a capa padrão, sem recorrer à Open Library.
+ * Procura um livro pelo título e autor. Fica com a edição de título mais próximo e, entre as
+ * iguais nisso, com a primeira que tem capa do Google. Sem nenhuma, usa a capa padrão, sem
+ * recorrer à Open Library.
  */
 export async function findGoogleBook(
-  title: string,
-  author: string,
+  { title, author, text = '' }: Omit<BookSearch, 'text'> & Partial<BookSearch>,
   key: string,
 ): Promise<SearchResult | null> {
   const url = new URL('https://www.googleapis.com/books/v1/volumes');
-  url.searchParams.set('q', toTerms({ text: '', title, author, isbn: '', lang: '', page: 1 }));
-  url.searchParams.set('maxResults', '10');
+  url.searchParams.set('q', toTerms({ text, title, author, isbn: '' }));
+  url.searchParams.set('maxResults', String(PAGE_SIZE));
   url.searchParams.set('printType', 'books');
   url.searchParams.set('country', 'BR');
   url.searchParams.set('langRestrict', 'pt');
   url.searchParams.set('key', key);
   const { items = [] } = await fetchJson<VolumeSearch>(url);
-  // O Google às vezes devolve outro livro do mesmo autor: só vale o que tem o título procurado.
-  const books = items.flatMap(toResult).filter((book) => fold(book.title).includes(fold(title)));
-  const withCover = books.find((book) => book.coverUrl?.startsWith('https://books.google'));
-  return withCover ?? (books[0] ? { ...books[0], coverUrl: null } : null);
+  // O `langRestrict` não basta: o Google ainda devolve edições estrangeiras e guias de estudo.
+  const inPortuguese = items.filter(
+    ({ volumeInfo }) => volumeInfo?.language?.startsWith('pt') ?? true,
+  );
+  // Ele também devolve outros livros do autor: só vale o que tem o título procurado.
+  const books = inPortuguese.flatMap(toResult).map((book) => ({
+    ...book,
+    coverUrl: book.coverUrl?.startsWith('https://books.google') ? book.coverUrl : null,
+  }));
+  for (const matches of TITLE_MATCHES) {
+    const group = books.filter((book) => matches(book.title, fold(title)));
+    if (group.length) return group.find((book) => book.coverUrl) ?? group[0];
+  }
+  return null;
 }
 
-function toTerms({ text, title, author, isbn }: BookQuery): string {
+/** Do melhor para o pior: título igual, igual com subtítulo ("Duna: edição especial") e contido. */
+const TITLE_MATCHES: ((found: string, wanted: string) => boolean)[] = [
+  (found, wanted) => fold(found) === wanted,
+  (found, wanted) => fold(found.split(/[:([]| [-–—] /)[0]) === wanted,
+  (found, wanted) => fold(found).includes(wanted),
+];
+
+function toTerms({ text, title, author, isbn }: Omit<BookQuery, 'lang' | 'page'>): string {
   const quoted = (value: string) => `"${value.replaceAll('"', ' ')}"`;
   return [
     text,

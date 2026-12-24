@@ -58,10 +58,10 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 
 ### 3.2 Busca
 - Seletor de tipo: **Livro** ou **Filme**.
-- Filmes (TMDB): texto, ano de lançamento, idioma dos resultados (padrão `pt-BR`), paginação.
+- Filmes (TMDB): texto, gênero, ano de lançamento, idioma dos resultados (padrão `pt-BR`), paginação. Basta o texto ou o gênero (DEC-042): só o gênero lista os populares dele, com um título como "Filmes de terror"; os dois juntos filtram os 100 primeiros resultados do texto. Os gêneros ficam em `src/app/shared/models/film-genres.ts`, usado pela tela e por `/api`. Livros não têm campo de gênero nos filtros.
 - Livros (Google Books): texto, filtro por título (`intitle:`), autor (`inauthor:`), ISBN (`isbn:`), idioma (`langRestrict`), paginação. Se o Google Books falhar ou não retornar nada, consultar a Open Library.
 - Resultado mostra capa, título, ano e autor/diretor. Sem capa → imagem padrão `public/assets/capa-padrao.svg`.
-- Antes de buscar, a aba mostra uma faixa (DEC-028): em Filmes, os 14 mais vistos da semana no TMDB; em Livros, 14 clássicos da literatura brasileira de uma lista fixa (`api/_lib/classics.ts`), procurados só no Google Books.
+- Antes de buscar, a aba Filmes mostra os 14 mais vistos da semana no TMDB (DEC-028) e uma faixa com 14 populares de cada gênero: Ação, Comédia, Drama, Terror, Ficção científica e Animação, com um link "Ver mais" para a busca do gênero (DEC-042). A aba Livros mostra quatro, de listas fixas em `api/_lib/book-lists.ts`, procuradas só no Google Books (DEC-041): "Clássicos da literatura brasileira" (14), "Clássicos do mundo", "Fantasia e ficção científica" e "Livros que viraram filme" (15 cada). Abaixo delas, seis faixas por gênero, da Open Library: Romance, Fantasia, Terror, Ficção científica, Policial e Biografia, com "Ver mais" para a lista completa do gênero, em páginas (DEC-043). As de baixo só carregam quando chegam perto da tela, e cada uma trata o próprio erro.
 - Indicar quando o item já está no acervo do usuário: fita marcadora na capa e o botão "No seu acervo", que abre a ficha para editar.
 
 ### 3.3 Acervo
@@ -322,10 +322,12 @@ Ficam em `/api`, rodam no servidor da Vercel e leem as chaves de variáveis de a
 
 | Rota | Função | API externa |
 |---|---|---|
-| `GET /api/search/films?q=&year=&page=&lang=` | busca filmes, já com diretor e gêneros | TMDB `/3/search/movie` e `/3/movie/{id}?append_to_response=credits` |
+| `GET /api/search/films?q=&genre=&year=&page=&lang=` | busca filmes por texto, por gênero ou pelos dois, já com diretor e gêneros; gênero fora da lista responde 400 (DEC-042) | TMDB `/3/search/movie`, `/3/discover/movie` (só gênero) e `/3/movie/{id}?append_to_response=credits` |
 | `GET /api/search/books?q=&title=&author=&isbn=&lang=&page=&source=` | busca livros | Google Books `/books/v1/volumes`, fallback Open Library `/search.json` |
-| `GET /api/featured/films` | 14 filmes mais vistos da semana, com diretor | TMDB `/3/trending/movie/week` |
-| `GET /api/featured/books` | clássicos brasileiros da lista fixa | só Google Books, um pedido por livro |
+| `GET /api/search/books?genre=&page=` | livros de um gênero com edição em português, dos mais procurados para os menos; junto de outro campo responde 400 (DEC-043) | Open Library `/search.json`, sem chave |
+| `GET /api/featured/books?genre=` | os 14 primeiros do gênero que têm capa (DEC-043) | Open Library `/search.json`, sem chave |
+| `GET /api/featured/films?genre=` | 14 filmes, com diretor: os populares do gênero ou, sem ele, os mais vistos da semana | TMDB `/3/discover/movie` ou `/3/trending/movie/week` |
+| `GET /api/featured/books?lista=` | uma lista fixa: `brasil` (padrão), `mundo`, `fantasia` ou `cinema`; outra responde 400 | só Google Books, um pedido por livro; cache de 7 dias, ou 5 minutos se algum pedido falhar (DEC-041) |
 
 Regras (DEC-027):
 - A resposta é `{ source, page, hasMore, results }`; o erro é `{ error: código }`. Os tipos ficam em `src/app/shared/models/search-result.ts`, usado pelos dois lados.
@@ -364,7 +366,7 @@ acervobox/
 ├── docs/
 │   └── prints/                   # telas usadas no README
 ├── api/                          # Vercel Functions
-│   ├── _lib/                     # http, tmdb, google-books, open-library
+│   ├── _lib/                     # http, tmdb, google-books, open-library, book-lists
 │   ├── featured/                 # faixas antes da busca
 │   │   ├── films.ts
 │   │   └── books.ts
@@ -381,6 +383,7 @@ acervobox/
 ├── public/
 │   └── assets/
 │       ├── capa-padrao.svg
+│       ├── cena/                 # fotos do primeiro quadro da cena 3D (DEC-040)
 │       └── logo/
 ├── src/
 │   ├── environments/
@@ -493,6 +496,9 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Tela de busca: tipo, texto, filtros, paginação, estados de carregando/vazio/erro
 - [x] Logo do TMDB no rodapé, junto do texto de atribuição
 - [x] Faixas antes da busca: filmes da semana e clássicos brasileiros (DEC-028)
+- [x] Mais três faixas de livros, carregadas sob demanda: mundo, fantasia e cinema (DEC-041)
+- [x] Filmes por gênero: filtro na busca e seis faixas com "Ver mais" (DEC-042)
+- [x] Livros por gênero: seis faixas da Open Library com "Ver mais" (DEC-043)
 - [x] Conferir filmes e Google Books com as chaves reais no computador
 - [ ] Conferir as funções na Vercel
 - [x] `CoverImageComponent` com fallback para capa padrão (também no `(error)` da imagem)
@@ -573,6 +579,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - Mudança em `/api` exige teste em `tests/api/` (`npm run test:api`).
 - `ng lint` e build sem erros antes de cada commit.
 - Mudou o script embutido do `index.html` ou o projeto do Supabase: atualizar o CSP do `vercel.json` (`npm run test:site` avisa, DEC-037).
+- Mudou o visual do primeiro quadro da biblioteca 3D (câmera, cores, objetos, painel de 460 px): tirar de novo as fotos de `public/assets/cena/` (DEC-040).
 - Acessibilidade: labels em todos os campos, foco visível, contraste adequado, `alt` nas capas.
 
 ## 11. Limitações conhecidas do plano gratuito

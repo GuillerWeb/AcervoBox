@@ -1,6 +1,6 @@
 import { searchGoogleBooks } from '../_lib/google-books.js';
-import { ApiError, readLanguage, readPage, readText, route } from '../_lib/http.js';
-import { searchOpenLibrary } from '../_lib/open-library.js';
+import { ApiError, readBookGenre, readLanguage, readPage, readText, route } from '../_lib/http.js';
+import { searchBookGenre, searchOpenLibrary } from '../_lib/open-library.js';
 
 const FIVE_MINUTES = 300;
 
@@ -13,9 +13,12 @@ export const GET = route(async (params) => {
     lang: readLanguage(params),
     page: readPage(params),
   };
-  if (!query.text && !query.title && !query.author && !query.isbn) {
-    throw new ApiError(400, 'empty');
-  }
+  const genre = readBookGenre(params);
+  const hasTerms = !!(query.text || query.title || query.author || query.isbn);
+  // O gênero é uma lista própria, da Open Library, e não se junta aos outros campos.
+  if (genre && hasTerms) throw new ApiError(400, 'invalid-param');
+  if (genre) return { body: await searchBookGenre(genre, query.page) };
+  if (!hasTerms) throw new ApiError(400, 'empty');
 
   // Da segunda página em diante, a tela pede a mesma fonte da primeira.
   const key = process.env['GOOGLE_BOOKS_API_KEY'];

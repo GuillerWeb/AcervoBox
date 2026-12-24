@@ -278,7 +278,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-027 — Busca: funções próprias, fontes e ambiente local
 
 - **Data:** 2026-12-20
-- **Status:** Aceita
+- **Status:** Aceita, alterada em parte pela DEC-042 (busca de filmes por gênero)
 - **Contexto:** O TMDB e o Google Books exigem chave, que não pode ir para o navegador. A busca do TMDB não traz o diretor, e a Open Library funciona sem chave.
 - **Decisão:** Duas funções em `/api/search`, com resposta em formato único. A de filmes completa diretor e gêneros no servidor; a rota `/api/films/:id` deixa de existir. A de livros usa o Google Books e passa para a Open Library se ele falhar, vier vazio ou estiver sem chave. A busca fica na URL da tela. No computador, `npm start` sobe um servidor simples de `/api` junto com o Angular e lê as chaves do `.env.local`. Nova dependência de desenvolvimento: `@types/node`.
 - **Motivos:** Uma chamada do navegador por busca, com cache de um dia na Vercel. O Node 24 roda TypeScript direto, sem ferramenta extra.
@@ -288,7 +288,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-028 — Faixas na tela de busca antes de buscar
 
 - **Data:** 2026-12-21
-- **Status:** Aceita
+- **Status:** Aceita, alterada em parte pela DEC-041 (quatro listas de livros, escolha da edição e cache) e pela DEC-042 (faixas de filmes por gênero)
 - **Contexto:** Com o campo vazio, a tela de busca não mostrava nada. O Google Books não tem lista de mais procurados, e a da Open Library é quase toda em inglês.
 - **Decisão:** Cada aba mostra uma faixa. Em Filmes, os 14 filmes mais vistos da semana no TMDB, com diretor. Em Livros, 14 clássicos da literatura brasileira de uma lista fixa em `api/_lib/classics.ts`, procurados só no Google Books, sem recorrer à Open Library. A capa e o código vêm do Google; título, autor e ano da primeira edição vêm da lista. Livro não achado fica de fora. Rotas novas: `/api/featured/films` e `/api/featured/books`, com cache de um dia como a busca. Sem a chave do Google Books, a faixa de livros mostra um aviso.
 - **Motivos:** Dá o que olhar antes da primeira busca e combina com o público do grupo. Guardar só o código do Google mantém um formato único para a etapa 7.
@@ -441,3 +441,66 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** É uma conta separada, então a objeção da DEC-036 (usar o Gmail pessoal como servidor) não vale mais. Não pede cadastro em outro serviço nem verificação de remetente, e o Gmail assina os e-mails do próprio domínio, o que ajuda a chegarem na caixa de entrada.
 - **Alternativas rejeitadas:** Brevo, por ser mais um serviço para manter; a conta pessoal do Gmail.
 - **Consequências:** O limite do Gmail é de cerca de 500 destinatários por dia, muito acima do uso esperado; o limite do Supabase (30 por hora) e o intervalo de um minuto por e-mail continuam. O remetente é sempre o endereço do Gmail. Trocar a senha normal da conta apaga a senha de app, e o envio para até criar outra e atualizar o painel. Nada muda no código.
+
+### DEC-040 — Foto da cena 3D enquanto ela carrega
+
+- **Data:** 2026-12-23
+- **Status:** Aceita
+- **Contexto:** Ao abrir as telas de entrar e de cadastro, ficava cerca de um segundo de fundo marrom liso, enquanto a biblioteca 3D baixava o código e preparava os shaders e as texturas, e só depois a cena aparecia esmaecendo.
+- **Decisão:**
+  - O fundo da cena mostra uma foto do primeiro quadro dela, uma para cada tema, e a cena viva entra por cima em 0,4 s. As fotos ficam em `public/assets/cena/`: `entrar-claro.webp` e `entrar-escuro.webp` (3000 x 1000) para telas largas, e as versões `-celular` (faixa de 719 x 380, em densidade 2) para telas estreitas.
+  - Na tela larga, a foto acompanha a altura da tela e é posicionada pela mesma conta da câmera (campo de visão vertical fixo e centro no meio da área ao lado do formulário), então coincide com a cena em qualquer tamanho de janela. No celular, ela cobre a faixa da cena.
+  - A cor de fundo, para o instante antes da foto chegar, é a do céu da cena em cada tema.
+  - O código da cena começa a baixar assim que a tela é criada, sem esperar o primeiro quadro.
+  - As fotos foram tiradas da própria cena, no Edge sem janela, com o relógio da animação parado no quadro 0 e o formulário escondido.
+- **Motivos:** A espera vem da compilação dos shaders, que não dá para eliminar. Com a foto do mesmo quadro, quem abre a página já vê a biblioteca, e a troca pela cena viva quase não se percebe. Sem WebGL, a foto fica como fundo.
+- **Alternativas rejeitadas:** Só trocar a cor de fundo (continuava um bloco liso, e no tema claro passava de bege para a madeira escura); tirar o esmaecimento (aparecia a tela vazia do canvas); mostrar a cena antes de compilar (a página travaria por segundos no primeiro quadro).
+- **Consequências:** Mais 370 kB nas imagens, das quais cada visita baixa só a do seu tema e tamanho (de 33 a 175 kB). Se o primeiro quadro mudar (câmera, cores, objetos, ou a largura de 460 px do formulário), as fotos precisam ser tiradas de novo; senão a troca mostra a cena "pulando". Em tablets entre 720 e 959 px a câmera usa outro ponto de vista, e a troca fica um pouco visível.
+
+### DEC-041 — Quatro faixas de livros, com listas fixas e carregamento sob demanda
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-028. Alterada em parte pela DEC-043 (faixas por gênero e aviso de chave).
+- **Contexto:** A aba Livros tinha uma faixa só, de clássicos brasileiros. O dono do projeto pediu mais três, com títulos escolhidos por ele. A escolha da edição preferia qualquer uma com capa, então "Duna" podia trazer "Messias de Duna".
+- **Decisão:**
+  - Quatro listas fixas em `api/_lib/book-lists.ts` (antes `classics.ts`): `brasil`, `mundo`, `fantasia` e `cinema`, pedidas por `/api/featured/books?lista=`. Título, autor e ano vêm da lista; capa e código, do Google.
+  - A edição é escolhida pelo título: igual, igual com subtítulo e, por último, o que só contém o procurado. A capa desempata dentro de cada grupo. Edições em outra língua ficam de fora, porque o `langRestrict` do Google as deixa passar.
+  - O campo opcional `search` da lista troca o título ou o autor procurado, ou soma palavras como a editora, sem mudar o que a tela mostra. Os `search` de hoje foram conferidos no Google em 2026-12-23.
+  - Trocas por reservas do pedido, só em `fantasia`: "Duna", "O Feiticeiro de Terramar" e "Kindred" saíram, porque o Google não tem capa do romance em português, e entraram "A Guerra dos Mundos", "O Leão, a Feiticeira e o Guarda-Roupa" e "O Último Desejo".
+  - Cache de 7 dias, ou de 5 minutos quando algum pedido ao Google falha. Livro que o Google não tem não conta como falha.
+  - Na tela, a primeira faixa carrega ao abrir e as outras com `@defer (on viewport)`, 600 px antes de aparecer. Prateleiras vazias do mesmo tamanho guardam o lugar. Cada faixa trata o próprio erro; a falta da chave vira um aviso só, no lugar das quatro.
+- **Motivos:** Listas fixas dão controle do que aparece e podem ficar guardadas por muito tempo. Carregar sob demanda evita de 30 a 45 consultas para quem abre a tela e já busca. A folga de 600 px dá tempo de a faixa carregar para quem anda com Tab; com 400 px, o foco pulava faixas.
+- **Alternativas rejeitadas:** Uma rota por lista; pedir as quatro de uma vez; guardar os códigos do Google na lista, que dispensaria a procura, mas quebraria quando uma edição saísse do catálogo; "Duna" sem capa.
+- **Consequências:** Cada lista gasta de 14 a 15 consultas ao Google, 59 as quatro, de uma cota padrão de 1.000 por dia. Na Vercel isso acontece perto de uma vez por semana em cada região; no computador não há cache, e cada abertura da tela gasta de novo. O Google varia o que devolve, então uma capa pode mudar ou sumir com o tempo: o ajuste é no `search`. Alguns clássicos brasileiros passaram a usar outra edição (como "Os Sertões", "Grande Sertão: Veredas" e "O Ateneu", que vinha com a capa de outro livro), e quem já os tinha adicionado pela faixa pode vê-los de novo como "Adicionar".
+
+### DEC-042 — Filmes por gênero: filtro na busca e faixas
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-027 e a DEC-028. Alterada em parte pela DEC-043 (livros também têm faixas por gênero).
+- **Contexto:** A aba Filmes só buscava por texto e tinha uma faixa só. O dono do projeto pediu para achar filmes pelo gênero. A busca por texto do TMDB (`/3/search/movie`) não filtra por gênero.
+- **Decisão:**
+  - Os 19 gêneros de filme do TMDB ficam numa lista fixa, `src/app/shared/models/film-genres.ts`, usada pela tela e por `/api`. Os códigos foram conferidos no TMDB em 2026-12-23. Código fora da lista responde 400 na API e é ignorado na URL da tela (`genero=27`).
+  - Só o gênero: `/3/discover/movie` por popularidade, com pelo menos 200 votos, ou 20 quando há ano.
+  - Texto e gênero: a função lê até 5 páginas do TMDB de uma vez, filtra por `genre_ids`, tira repetidos e só então divide em páginas de 20. Diretor e gêneros são pedidos só para os filmes da página mostrada.
+  - `hasMore` para na página 50, a última que a API aceita, em toda busca de filmes.
+  - Faixas, abaixo de "Filmes mais vistos da semana": Ação, Comédia, Drama, Terror, Ficção científica e Animação, com 14 filmes cada, em `/api/featured/films?genre=`. Usam o componente e o carregamento sob demanda da DEC-041. "Ver mais" é um link para a busca do gênero.
+  - Livros não ganham filtro de gênero: o TMDB não tem livros.
+- **Motivos:** O corte de votos tira títulos quase desconhecidos; com ano há menos filmes, por isso o corte menor. Filtrar página por página deixaria páginas vazias no meio. Lista fixa evita uma consulta a mais, e esses gêneros quase não mudam.
+- **Alternativas rejeitadas:** Buscar a lista de gêneros no TMDB a cada visita; filtrar por gênero no navegador; ler todas as páginas do texto, sem limite de chamadas.
+- **Consequências:** Ao juntar texto e gênero, um filme além dos 100 primeiros resultados do texto não aparece, e cada página faz até 25 chamadas ao TMDB. Cada faixa faz 15, uma vez por dia na Vercel; no computador, toda vez que carrega. O mesmo filme pode aparecer em mais de uma faixa. Lançamentos com menos de 200 votos ficam fora das faixas de gênero, mas podem estar na da semana.
+
+### DEC-043 — Livros por gênero, pela Open Library
+
+- **Data:** 2026-12-23
+- **Status:** Aceita. Altera em parte a DEC-041 e a DEC-042.
+- **Contexto:** O dono do projeto quis nos livros o que os filmes têm: faixas por gênero com "Ver mais". O Google Books aceita busca por assunto, mas nos testes quase só trouxe livros em inglês, não ordena por popularidade, para perto de 200 livros e gasta a cota diária.
+- **Decisão:**
+  - Seis faixas abaixo das quatro listas fixas: Romance, Fantasia, Terror, Ficção científica, Policial e Biografia, em `/api/featured/books?genre=`. Cada uma mostra os 14 primeiros que têm capa.
+  - "Ver mais" abre `/buscar?tipo=livro&genero=terror`, com a lista completa em páginas de 20 (`/api/search/books?genre=`).
+  - A fonte é a Open Library: livros com edição em português, na ordem dos mais guardados pelos leitores dela (`sort=readinglog`). Um pedido por página, sem chave, com cache de um dia.
+  - Os assuntos ficam em `api/_lib/open-library.ts` e foram comparados em 2026-12-23. Os mais específicos, como "horror tales", trouxeram bem menos livros de outro gênero que os curtos, como "horror".
+  - O gênero não se junta a texto, título, autor nem ISBN: escrever algo na busca toma o lugar dele. A aba Livros não ganha campo de gênero nos filtros.
+  - Sem a chave do Google Books, o aviso toma o lugar só das quatro listas fixas; as de gênero continuam.
+- **Motivos:** Títulos conhecidos, quase todos em português e com capa, sem gastar cota. A lista de gêneros (`src/app/shared/models/book-genres.ts`) é da tela e de `/api`, como a dos filmes.
+- **Alternativas rejeitadas:** Google Books por assunto, pelos motivos acima, ou com palavras em português para forçar o idioma, que trouxe livros pouco conhecidos; assuntos mais amplos para ter mais livros, que põem "Fahrenheit 451" em Terror e "Harry Potter" em Ficção científica.
+- **Consequências:** A lista tem fim: de 81 livros em Terror a 279 em Romance, no dia do teste. Os assuntos são preenchidos por leitores, então ainda sobra livro no gênero errado, e alguns títulos vêm da edição de Portugal ("O Triunfo dos Porcos"). O código do livro é o da Open Library: quem o adicionou pelo Google Books não vê "No seu acervo" nessas faixas e pode adicioná-lo de novo. Os livros adicionados por elas ficam sem gênero na ficha (DEC-030).
