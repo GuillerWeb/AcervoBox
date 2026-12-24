@@ -94,18 +94,13 @@ export class AuthService {
     return 'ok';
   }
 
-  /** `invalid` não diz se o erro foi no usuário ou na senha. */
-  async signIn(login: string, password: string, keepSignedIn: boolean): Promise<SignInResult> {
-    let email = login.trim().toLowerCase();
-    if (!email.includes('@')) {
-      const { data, error } = await this.supabase.rpc('email_for_username', { p_username: email });
-      if (error) return 'failed';
-      if (!data) return 'invalid';
-      email = data;
-    }
-
+  /** `invalid` não diz se o erro foi no e-mail ou na senha. */
+  async signIn(email: string, password: string, keepSignedIn: boolean): Promise<SignInResult> {
     this.storage.remember(keepSignedIn);
-    const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
     if (error) {
       if (error.code === 'invalid_credentials') return 'invalid';
       return error.status === 429 ? 'rate-limited' : 'failed';
@@ -116,17 +111,10 @@ export class AuthService {
 
   /**
    * Pede o link para criar uma senha nova. `ok` não diz se a conta existe: o Supabase
-   * responde igual para qualquer e-mail, e um nome de usuário desconhecido segue a regra.
+   * responde igual para qualquer e-mail.
    */
-  async requestPasswordReset(login: string): Promise<ResetRequestResult> {
-    let email = login.trim().toLowerCase();
-    if (!email.includes('@')) {
-      const { data, error } = await this.supabase.rpc('email_for_username', { p_username: email });
-      if (error) return 'failed';
-      if (!data) return 'ok';
-      email = data;
-    }
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+  async requestPasswordReset(email: string): Promise<ResetRequestResult> {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
     if (!error) return 'ok';
     return error.status === 429 ? 'rate-limited' : 'failed';
   }

@@ -2,19 +2,26 @@
   <h1>Entrar</h1>
 
   <div>
-    <label for="login">Usuário ou e-mail</label>
+    <label for="email">E-mail</label>
     <input
-      id="login"
-      formControlName="login"
+      id="email"
+      type="email"
+      formControlName="email"
       autocomplete="username"
-      autocapitalize="none"
-      spellcheck="false"
-      aria-describedby="login-message"
-      [attr.aria-invalid]="submitted() && form.controls.login.invalid"
+      aria-describedby="email-message"
+      [attr.aria-invalid]="submitted() && form.controls.email.invalid"
     />
-    <div id="login-message">
-      @if (submitted() && form.controls.login.invalid) {
-        <p class="message error">Escreva seu nome de usuário ou e-mail.</p>
+    <div id="email-message">
+      @if (submitted() && form.controls.email.invalid) {
+        <p class="message error">
+          @if (form.controls.email.hasError('required')) {
+            Escreva seu e-mail.
+          } @else if (!form.controls.email.value.includes('@')) {
+            Agora a entrada é pelo e-mail, não pelo nome de usuário.
+          } @else {
+            Escreva o e-mail completo, como ana&#64;exemplo.com.
+          }
+        </p>
       }
     </div>
   </div>

@@ -50,7 +50,7 @@ Também é um projeto de portfólio: o código deve ser limpo, tipado e bem orga
 - Cadastro com **apenas** nome de usuário, e-mail e senha.
 - Nome de usuário único, minúsculo, regex `^[a-z0-9_]{3,20}$`.
 - Senha com no mínimo 8 caracteres (validar na UI e configurar o mesmo mínimo no Supabase Auth).
-- Login por e-mail **ou** por nome de usuário (via função SQL que resolve o e-mail).
+- Login **só por e-mail** (DEC-044). O nome de usuário aparece no perfil e serve para achar amigos, mas não para entrar.
 - Logout. Rota protegida por guard.
 - Redefinição de senha pelo e-mail, com SMTP do Gmail (DEC-036, DEC-039): "Esqueci a senha" no login leva a `/esqueci-senha`, que sempre dá a mesma resposta. O link do e-mail abre `/redefinir-senha?token_hash=…`, e o código só é gasto quando a senha nova é enviada.
 - E-mail único: o cadastro recusa e-mail que já tem conta. Sem confirmação por e-mail (DEC-025).
@@ -255,27 +255,7 @@ revoke all on function public.username_available(text) from public;
 grant execute on function public.username_available(text) to anon, authenticated;
 ```
 
-Login por nome de usuário:
-
-```sql
-create or replace function public.email_for_username(p_username text)
-returns text
-language sql
-security definer set search_path = ''
-stable
-as $$
-  select u.email
-  from auth.users u
-  join public.profiles p on p.id = u.id
-  where p.username = lower(p_username);
-$$;
-
-revoke all on function public.email_for_username(text) from public;
-grant execute on function public.email_for_username(text) to anon, authenticated;
-```
-
-Fluxo no front: se o campo de login não contém `@`, chamar `supabase.rpc('email_for_username', { p_username })` e depois `signInWithPassword` com o e-mail retornado. Mensagem de erro sempre genérica ("usuário ou senha inválidos").
-Atenção: isso permite descobrir o e-mail de quem tem um username conhecido. Aceitável para um grupo de amigos; registrado em DEC-006.
+O login é só por e-mail. A função que trocava o nome pelo e-mail saiu na migração 0007, porque qualquer visitante descobria com ela o e-mail de quem tem um nome conhecido (DEC-044). Não criar outra função pública que devolva e-mail. O erro de login é sempre genérico ("E-mail ou senha inválidos.").
 
 ### 4.6 Views de estatísticas
 Criadas com `security_invoker = true` para respeitar o RLS de quem consulta.
@@ -420,7 +400,7 @@ acervobox/
 
 | Rota | Tela | Protegida |
 |---|---|---|
-| `/entrar` | Login (e-mail ou usuário) | Não |
+| `/entrar` | Login, só por e-mail (DEC-044) | Não |
 | `/cadastro` | Cadastro | Não |
 | `/esqueci-senha` | Pedir o link para criar senha nova (DEC-036) | Não |
 | `/redefinir-senha` | Criar senha nova pelo link do e-mail; abre também com sessão (DEC-036) | Não |
@@ -461,7 +441,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 - [x] Migração `items`
 - [x] Migração `collection_entries` + trigger `updated_at`
 - [x] Políticas RLS das três tabelas
-- [x] Funções `username_available` e `email_for_username`
+- [x] Função `username_available`
 - [x] Views de estatísticas
 - [x] Testar RLS com dois usuários e como anônimo, em Postgres em memória (`npm run test:db`)
 - [x] Aplicar as migrações no Supabase (`npm run db:push`)
@@ -480,7 +460,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 ### Etapa 5 — Autenticação
 - [x] Cliente Supabase único e `AuthService` com signals (`session`, `user`, `profile`)
 - [x] Cadastro com checagem de username livre e recusa de e-mail repetido
-- [x] Login por e-mail ou username
+- [x] Login só por e-mail (DEC-044)
 - [x] "Manter conectado" (DEC-026)
 - [x] Logout, `authGuard` e `guestGuard`
 - [ ] No painel do Supabase: desligar a confirmação de e-mail e exigir senha de 8 caracteres (DEC-025)
@@ -533,6 +513,7 @@ As referências visuais ficam **fora do repositório**, na pasta acima dele: `..
 
 ### Etapa 11 — Lançamento
 - [x] Telas "Esqueci a senha" e "Nova senha" (DEC-036)
+- [ ] Publicar o login só por e-mail, aplicar a migração 0007 (`npm run db:push`) e gerar de novo o `database.types.ts` (DEC-044)
 - [ ] No painel do Supabase: SMTP do Gmail com senha de app (DEC-039), modelo do e-mail "Reset Password", Site URL e Redirect URLs com o endereço da Vercel (DEC-036)
 - [x] Workflow `supabase-ping.yml` 2 vezes por semana, fazendo uma consulta leve (DEC-035)
 - [x] Revisão de acessibilidade, desempenho e segurança, com CSP e cabeçalhos na Vercel (DEC-037)

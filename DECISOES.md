@@ -68,7 +68,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 ### DEC-006 — Login por e-mail ou nome de usuário
 
 - **Data:** 2026-12-18
-- **Status:** Aceita
+- **Status:** Substituída por DEC-044
 - **Contexto:** O Supabase Auth entra por e-mail, mas o grupo pode preferir o nome de usuário.
 - **Decisão:** Função SQL `email_for_username` resolve o e-mail antes do login.
 - **Motivos:** Login mais prático.
@@ -400,7 +400,7 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Contexto:** A DEC-025 deixou a troca de senha esquecida nas mãos do dono do projeto até haver SMTP. No lançamento, o dono escolheu o Brevo como serviço de e-mail.
 - **Decisão:**
   - SMTP do Brevo (plano gratuito, 300 e-mails por dia) configurado no painel do Supabase, com um remetente verificado no Brevo.
-  - Link "Esqueci a senha" no login. Em `/esqueci-senha`, a pessoa escreve o usuário ou o e-mail, e a tela sempre responde a mesma coisa, exista ou não a conta.
+  - Link "Esqueci a senha" no login. Em `/esqueci-senha`, a pessoa escreve o e-mail (antes da DEC-044, também servia o nome de usuário), e a tela sempre responde a mesma coisa, exista ou não a conta.
   - O modelo de e-mail "Reset Password" do Supabase aponta para `{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&type=recovery`. Em `/redefinir-senha`, o código só é trocado por uma sessão quando a pessoa envia a senha nova (`verifyOtp` e depois `updateUser`), e ela já entra no acervo. A sessão fica só na aba, como sem "Manter conectado".
   - A senha nova segue as regras do cadastro (8 a 72 caracteres), e a tela avisa se ela é igual à atual ou fácil demais.
   - A rota `/redefinir-senha` abre também para quem já está conectado; as demais telas de conta continuam com a guarda de visitante.
@@ -504,3 +504,16 @@ Registro das decisões do projeto, citado no [`CLAUDE.md`](./CLAUDE.md).
 - **Motivos:** Títulos conhecidos, quase todos em português e com capa, sem gastar cota. A lista de gêneros (`src/app/shared/models/book-genres.ts`) é da tela e de `/api`, como a dos filmes.
 - **Alternativas rejeitadas:** Google Books por assunto, pelos motivos acima, ou com palavras em português para forçar o idioma, que trouxe livros pouco conhecidos; assuntos mais amplos para ter mais livros, que põem "Fahrenheit 451" em Terror e "Harry Potter" em Ficção científica.
 - **Consequências:** A lista tem fim: de 81 livros em Terror a 279 em Romance, no dia do teste. Os assuntos são preenchidos por leitores, então ainda sobra livro no gênero errado, e alguns títulos vêm da edição de Portugal ("O Triunfo dos Porcos"). O código do livro é o da Open Library: quem o adicionou pelo Google Books não vê "No seu acervo" nessas faixas e pode adicioná-lo de novo. Os livros adicionados por elas ficam sem gênero na ficha (DEC-030).
+
+### DEC-044 — Login só por e-mail
+
+- **Data:** 2026-12-24
+- **Status:** Aceita. Substitui a DEC-006 e altera em parte a DEC-036.
+- **Contexto:** O login por nome usava a função `email_for_username`, que o visitante podia chamar. Com a chave publishable, que é pública, qualquer pessoa sem conta descobria o e-mail de quem tem um nome de usuário conhecido.
+- **Decisão:**
+  - A migração 0007 apaga a função. `username_available` continua pública, para o cadastro e o ping, porque só responde se o nome está livre.
+  - `/entrar` e `/esqueci-senha` aceitam só e-mail, com a mesma regra do cadastro (`email-validators.ts`). Quem digita algo sem `@` em `/entrar` lê que a entrada agora é pelo e-mail.
+  - O nome de usuário continua no cadastro, no perfil, em `/amigos` e em `/u/:username`.
+- **Motivos:** Tirar só o campo da tela não bastava, porque a função continuaria aberta no banco. Sem ela, o e-mail de cada um deixa de ser consultável.
+- **Alternativas rejeitadas:** Trocar o nome pelo e-mail numa função da Vercel com a chave secreta do Supabase, que manteria o login por nome, mas com mais código e mais um segredo para cuidar.
+- **Consequências:** Quem entrava pelo nome precisa lembrar com qual e-mail se cadastrou. A versão nova do site deve ser publicada antes da migração: na ordem inversa, entrar pelo nome falha no site antigo até o deploy.

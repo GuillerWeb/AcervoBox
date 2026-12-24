@@ -3,10 +3,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { returnUrl } from '../../core/auth/auth.guard';
 import { AuthService, SignInResult } from '../../core/auth/auth.service';
+import { EMAIL_VALIDATORS } from './email-validators';
 import { focusFirstInvalid } from './focus-invalid';
 
 const MESSAGES: Record<Exclude<SignInResult, 'ok'>, string> = {
-  invalid: 'Usuário ou senha inválidos.',
+  invalid: 'E-mail ou senha inválidos.',
   'rate-limited': 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
   failed: 'Não foi possível entrar. Confira sua conexão e tente de novo.',
 };
@@ -24,7 +25,7 @@ export class SignInPageComponent {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    login: ['', [Validators.required, Validators.pattern(/\S/)]],
+    email: ['', EMAIL_VALIDATORS],
     password: ['', Validators.required],
     keepSignedIn: [true],
   });
@@ -42,8 +43,8 @@ export class SignInPageComponent {
       return;
     }
     this.pending.set(true);
-    const { login, password, keepSignedIn } = this.form.getRawValue();
-    const result = await this.auth.signIn(login, password, keepSignedIn);
+    const { email, password, keepSignedIn } = this.form.getRawValue();
+    const result = await this.auth.signIn(email, password, keepSignedIn);
     if (result === 'ok') {
       await this.router.navigateByUrl(returnUrl(this.route.snapshot.queryParamMap.get('voltar')));
     } else {

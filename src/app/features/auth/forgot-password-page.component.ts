@@ -8,9 +8,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService, ResetRequestResult } from '../../core/auth/auth.service';
+import { EMAIL_VALIDATORS } from './email-validators';
 import { focusFirstInvalid } from './focus-invalid';
 
 const MESSAGES: Record<Exclude<ResetRequestResult, 'ok'>, string> = {
@@ -31,7 +32,7 @@ export class ForgotPasswordPageComponent {
   private readonly sentTitle = viewChild<ElementRef<HTMLElement>>('sentTitle');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    login: ['', [Validators.required, Validators.pattern(/\S/)]],
+    email: ['', EMAIL_VALIDATORS],
   });
   protected readonly submitted = signal(false);
   protected readonly pending = signal(false);
@@ -47,7 +48,7 @@ export class ForgotPasswordPageComponent {
       return;
     }
     this.pending.set(true);
-    const result = await this.auth.requestPasswordReset(this.form.getRawValue().login);
+    const result = await this.auth.requestPasswordReset(this.form.getRawValue().email);
     if (result === 'ok') {
       this.sent.set(true);
       // O formulário some com o foco dentro; o título do aviso recebe o foco no lugar.
