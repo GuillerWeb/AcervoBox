@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { returnUrl } from '../../core/auth/auth.guard';
 import { AuthService, SignUpResult } from '../../core/auth/auth.service';
+import { EMAIL_VALIDATORS } from './email-validators';
 import { focusFirstInvalid } from './focus-invalid';
 
 type Field = 'username' | 'email' | 'password';
@@ -36,8 +37,7 @@ export class SignUpPageComponent {
   protected readonly form = inject(NonNullableFormBuilder).group({
     // O banco grava em minúsculas; aqui as maiúsculas são aceitas e convertidas no envio.
     username: ['', [Validators.required, Validators.pattern(/^[a-z0-9_]{3,20}$/i)]],
-    // Validators.email aceita "ana@exemplo"; aqui o domínio precisa estar completo.
-    email: ['', [Validators.required, Validators.email, Validators.pattern(/\.[^\s.@]{2,}\s*$/)]],
+    email: ['', EMAIL_VALIDATORS],
     // O Supabase não aceita senhas com mais de 72 caracteres.
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
   });

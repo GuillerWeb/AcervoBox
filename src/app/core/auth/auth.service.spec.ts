@@ -63,31 +63,20 @@ describe('AuthService', () => {
     expect(await auth.signUp(ACCOUNT)).toBe('username-taken');
   });
 
-  it('entra pelo nome de usuário', async () => {
-    const { auth, requests } = setup({
-      'rpc/email_for_username': { body: ANA.email },
-      token: { body: ANA_SESSION },
-    });
-    expect(await auth.signIn('Ana', '12345678', true)).toBe('ok');
+  it('entra com o e-mail, sem ligar para maiúsculas e espaços', async () => {
+    const { auth, requests } = setup({ token: { body: ANA_SESSION } });
+    expect(await auth.signIn(' Ana@Exemplo.com ', '12345678', true)).toBe('ok');
     const sent = requests.find((request) => request.path.endsWith('token'))?.body;
     expect(sent).toMatchObject({ email: ANA.email });
   });
 
-  it('dá a mesma resposta para usuário inexistente e senha errada', async () => {
-    const { auth } = setup({
-      'rpc/email_for_username': { body: null },
-      token: authError(400, 'invalid_credentials'),
-    });
-    expect(await auth.signIn('ninguem', '12345678', true)).toBe('invalid');
+  it('reconhece e-mail ou senha errados', async () => {
+    const { auth } = setup({ token: authError(400, 'invalid_credentials') });
     expect(await auth.signIn(ANA.email, 'errada', true)).toBe('invalid');
   });
 
   it('não confunde excesso de tentativas nem falha do servidor com senha errada', async () => {
-    const { auth, responses } = setup({
-      'rpc/email_for_username': { status: 400, body: { message: 'falha' } },
-      token: authError(429, 'over_request_rate_limit'),
-    });
-    expect(await auth.signIn('ana', '12345678', true)).toBe('failed');
+    const { auth, responses } = setup({ token: authError(429, 'over_request_rate_limit') });
     expect(await auth.signIn(ANA.email, '12345678', true)).toBe('rate-limited');
     responses['token'] = authError(500, 'unexpected_failure');
     expect(await auth.signIn(ANA.email, '12345678', true)).toBe('failed');
@@ -118,19 +107,12 @@ describe('AuthService', () => {
   });
 
   describe('senha esquecida', () => {
-    it('pede o link pelo nome de usuário e não revela nome desconhecido', async () => {
-      const { auth, requests, responses } = setup({
-        'rpc/email_for_username': { body: ANA.email },
-        recover: { body: {} },
-      });
-      expect(await auth.requestPasswordReset(' Ana ')).toBe('ok');
+    it('pede o link com o e-mail em minúsculas e sem espaços', async () => {
+      const { auth, requests } = setup({ recover: { body: {} } });
+      expect(await auth.requestPasswordReset(' Ana@Exemplo.com ')).toBe('ok');
       expect(requests.find((r) => r.path.endsWith('recover'))?.body).toMatchObject({
         email: ANA.email,
       });
-      responses['rpc/email_for_username'] = { body: null };
-      const before = requests.length;
-      expect(await auth.requestPasswordReset('ninguem')).toBe('ok');
-      expect(requests.slice(before).some((r) => r.path.endsWith('recover'))).toBe(false);
     });
 
     it('avisa do limite de envios e da falha de rede', async () => {

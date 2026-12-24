@@ -111,13 +111,17 @@ describe('visitante', () => {
     }
   });
 
-  test('consulta nome livre e e-mail para o login', async () => {
+  test('consulta se o nome está livre', async () => {
     const free = 'select public.username_available($1) as free';
     assert.equal((await visitor(free, ['Bia'])).rows[0].free, false);
     assert.equal((await visitor(free, ['carla'])).rows[0].free, true);
-    const email = 'select public.email_for_username($1) as email';
-    assert.equal((await visitor(email, ['BIA'])).rows[0].email, 'bia@exemplo.com');
-    assert.equal((await visitor(email, ['ninguem'])).rows[0].email, null);
+  });
+
+  test('não tem mais como descobrir o e-mail pelo nome de usuário', async () => {
+    const { rows } = await db.query(
+      "select proname from pg_proc where proname = 'email_for_username'",
+    );
+    assert.equal(rows.length, 0);
   });
 });
 

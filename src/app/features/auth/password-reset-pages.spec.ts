@@ -43,10 +43,16 @@ async function setup<T>(component: Type<T>, responses: Record<string, FakeRespon
 }
 
 describe('ForgotPasswordPageComponent', () => {
-  it('cobra o campo vazio sem enviar nada', async () => {
-    const { page, submit, requests } = await setup(ForgotPasswordPageComponent, {});
+  it.each([
+    ['', 'Escreva seu e-mail.'],
+    ['ana', 'Escreva o e-mail completo, como ana@exemplo.com.'],
+    ['ana@exemplo', 'Escreva o e-mail completo, como ana@exemplo.com.'],
+  ])('com "%s" no campo, avisa e não envia nada', async (email, message) => {
+    const { page, fill, submit, requests } = await setup(ForgotPasswordPageComponent, {});
+    fill('email', email);
     await submit();
-    expect(page.querySelector('#login')?.getAttribute('aria-invalid')).toBe('true');
+    expect(page.querySelector('#email')?.getAttribute('aria-invalid')).toBe('true');
+    expect(page.querySelector('#email-message')?.textContent?.trim()).toBe(message);
     expect(requests).toHaveLength(0);
   });
 
@@ -54,13 +60,13 @@ describe('ForgotPasswordPageComponent', () => {
     const { fixture, page, fill, submit } = await setup(ForgotPasswordPageComponent, {
       recover: { body: {} },
     });
-    fill('login', ANA.email);
+    fill('email', ANA.email);
     await submit();
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(page.querySelector('h1')?.textContent).toBe('Confira seu e-mail');
     });
-    expect(page.textContent).toContain('Se houver uma conta');
+    expect(page.textContent).toContain('Se houver uma conta com esse e-mail');
     await vi.waitFor(() => expect(document.activeElement?.id).toBe('sent-title'));
   });
 
@@ -68,7 +74,7 @@ describe('ForgotPasswordPageComponent', () => {
     const { page, fill, submit } = await setup(ForgotPasswordPageComponent, {
       recover: authError(429, 'over_email_send_rate_limit'),
     });
-    fill('login', ANA.email);
+    fill('email', ANA.email);
     await submit();
     expect(page.querySelector('[role=status]')?.textContent).toContain('Espere um minuto');
   });
